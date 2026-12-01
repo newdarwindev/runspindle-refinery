@@ -1,5 +1,5 @@
-# Planned contents: Locked synthetic offline evaluation and exact candidate rollback tests; not implemented. No paid calls.
-# Current scope: explicit blocked gate, no product success claimed.
+---
+# Manual, bounded synthetic evidence. This workflow does not authorize promotion.
 name: evaluation
 on:
   workflow_dispatch:
@@ -9,12 +9,49 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  acceptance-blocked:
+  synthetic-evidence:
     runs-on: [self-hosted, linux, x64, runspindle-isolated, strix]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Require implementation and acceptance
-        run: python3 tools/acceptance_gate.py evaluation
+      - name: Read the Tether feedback lock
+        id: tether-pin
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          pin = json.loads(Path("dependencies/tether-feedback.json").read_text())
+          commit = pin.get("commit")
+          if pin.get("repository") != "newdarwindev/runspindle-tether" or not (
+              isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40}", commit)
+          ):
+              raise SystemExit("invalid Tether feedback lock")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"commit={commit}\n")
+          PYTHON
+      - name: Check out pinned Tether feedback source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: newdarwindev/runspindle-tether
+          ref: ${{ steps.tether-pin.outputs.commit }}
+          path: .feedback-deps/tether
+          persist-credentials: false
+      - name: Verify offline labels, approval, readback and review order
+        env:
+          PYTHONPATH: .:tests
+          RUNSPINDLE_TETHER_SOURCE: ${{ github.workspace }}/.feedback-deps/tether
+        run: |
+          python3 -m unittest -v \
+            test_candidate_rollback_rehearsal \
+            test_synthetic_export_graph \
+            test_gepa_heldout.HeldoutTests.test_measured_heldout_reuses_exact_durable_receipts_without_dispatch \
+            test_gepa_heldout.HeldoutTests.test_training_label_cannot_replace_locked_heldout_label \
+            test_gepa_heldout_materialized \
+            test_durable.ServingTests.test_exact_approval_default_deny_forgery_and_changed_target_zero_loads \
+            test_serving_readback_integrity.ReadbackIntegrityTests.test_missing_candidate_and_rollback_readbacks_preserve_unknown \
+            test_serving_rollback_history

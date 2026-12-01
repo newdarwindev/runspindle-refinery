@@ -6,6 +6,24 @@ actual isolated optimizer execution at source
 `33f720439ac2f3657c7bc4f9eb8420ad9f9c289e`.
 It supplements earlier preparation-only evidence; it does not rewrite it.
 
+## Target policy
+
+Standard repository validation uses the existing isolated Strix x64 lane; it
+does not require an ARM64 image or an ARM64 qualification receipt. The exact
+ARM64 image and dependency closure below are retained for explicitly selected
+reproduction of this historical native-bootstrap campaign. Its qualification
+applies only to its frozen source, runtime and target. Do not substitute x64
+artifacts for those pins or count the historical receipt as an x64 result.
+
+New native-framework qualification should target independently prepared and
+approved x64 inputs by default. The [x64 smoke contract](dspy-x64-container-smoke.md)
+is not qualification of the complete optimizer, durability, or held-out
+evaluation. If a target has no matching independently verified source,
+runtime, and test receipts, report the affected claim as not qualified; do not
+require or silently fall back to ARM64 and do not relax any native gate.
+
+## Historical ARM64 evidence
+
 The exact reviewed Linux ARM64 Python 3.14.0 image and adopted 11,877-file
 closure passed the unchanged integrity gate. The sealed wheelhouse, transport
 and base image hashes were unchanged. No dependency download occurred in the

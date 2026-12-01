@@ -5,6 +5,12 @@ native execution result. This separate strategy does not modify the Python 3.14
 Bootstrap manifest, adoption, launcher or historical receipts. It does not close
 issue #16 or establish durable Session, heldout or production acceptance.
 
+This pinned ARM64 launcher is an opt-in target-specific path, not an image
+requirement for standard CI. See the [native-framework target
+policy](dspy-native-qualification.md#target-policy). Its own image and evidence
+requirements still apply if explicitly selected; it supplies no x64
+qualification by substitution.
+
 The fixed SHA-256 in `refinery/gepa_runtime.py` binds
 `offline/python313/gepa-adoption.json`. That receipt binds the exact existing
 recipe, 76-distribution dependency inventory, full 14,480-path byte/type/mode

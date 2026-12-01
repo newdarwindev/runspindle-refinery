@@ -15,7 +15,7 @@ from typing import Any
 from refinery.dataset_batch import Selection, capture, read
 from refinery.dataset_materialization import DatasetRegistry
 from refinery.feedback_projection import RetainedSource, ReviewedCorrection
-from refinery.feedback_use import RetainedFeedbackUse, UseDenied
+from refinery.feedback_use import RetainedFeedbackUse, UseDenied, UseRequest
 from refinery.lineage import digest
 
 
@@ -181,20 +181,21 @@ class ReviewedCorrectionTests(unittest.TestCase):
             snapshot = self.f.collect(seed=seed)
             _, split = self.f.store.lineage(snapshot)
             if split.partition(self.f.source.family_id) == first["split"]:
+
+                def approve_use(request: UseRequest, wanted: str = snapshot) -> bool:
+                    return request.snapshot_sha256 == wanted and request.purpose in {
+                        "dataset_materialization",
+                        "optimization",
+                        "feedback_projection",
+                    }
+
                 reviewed.append(
                     replace(
                         self.source,
                         snapshot=snapshot,
                         use=replace(
                             self.source.use,
-                            approve_use=lambda req, wanted=snapshot: req.snapshot_sha256
-                            == wanted
-                            and req.purpose
-                            in {
-                                "dataset_materialization",
-                                "optimization",
-                                "feedback_projection",
-                            },
+                            approve_use=approve_use,
                         ),
                     )
                 )

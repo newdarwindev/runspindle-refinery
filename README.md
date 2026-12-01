@@ -98,7 +98,7 @@ The [pinned shared fixture consumer](docs/SHARED_FIXTURES.md) tests refinery fee
 
 ## Implemented validation
 
-Run `python3 tools/validate.py` for all implemented structural, language, fixture, artifact and mutation checks in this repository. The same entrypoint runs on trusted `main` and `ci/*` pushes and manual qualification using disposable Strix x64 guests. Logs include the checkout SHA, image/tool identities, command results and applicable artifact checksums. Unimplemented builds and product acceptance remain explicit in `STATUS.json`; blocked acceptance workflows retain their failing conclusions. Selected Linux ARM64 DSPy/GEPA campaigns have separate exact-source synthetic receipts; this does not qualify every ARM64 or native macOS workload.
+Run `python3 tools/validate.py` for all implemented structural, language, fixture, artifact and mutation checks in this repository. The same entrypoint runs on trusted `main` and `ci/*` pushes and manual qualification using disposable Strix x64 guests. Logs include the checkout SHA, image/tool identities, command results and applicable artifact checksums. Unimplemented builds and product acceptance remain explicit in `STATUS.json`; blocked acceptance workflows retain their failing conclusions. ARM64 images are not required for standard repository validation. The [native-framework target policy](specs/dspy-native-qualification.md#target-policy) separates opt-in ARM64 reproduction from any x64 framework claims.
 
 
 The [manual evaluation workflow](.github/workflows/evaluation.yml) runs a

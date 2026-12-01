@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import subprocess
 import sys
-from typing import Any
 import unittest
-
+from pathlib import Path
+from typing import Any
 
 SCRIPT = Path(__file__).resolve()
 FIXTURE = SCRIPT.with_name("fixtures") / "synthetic-export-graph.json"
@@ -91,11 +90,17 @@ class SyntheticExportGraphTests(unittest.TestCase):
                 self.assertFalse(result["live_pr_stack_verified"])
                 self.assertTrue(result["passed"])
                 self.assertEqual(
-                    (result["outcome"], result["next_reviewable_fixture"], result["first_blocked_fixture"]),
+                    (
+                        result["outcome"],
+                        result["next_reviewable_fixture"],
+                        result["first_blocked_fixture"],
+                    ),
                     expected,
                 )
 
-    def test_prior_request_is_not_approval_and_future_approval_does_not_leapfrog(self) -> None:
+    def test_prior_request_is_not_approval_and_future_approval_does_not_leapfrog(
+        self,
+    ) -> None:
         data = json.loads(FIXTURE.read_text(encoding="utf-8"))
         data["nodes"][0]["review"]["state"] = "requested"
         self.assertEqual(evaluate(data), ("missing_exact_review", None, 99))

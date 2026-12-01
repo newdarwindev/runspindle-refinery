@@ -11,18 +11,20 @@ from weakref import ReferenceType, WeakKeyDictionary, ref
 
 from . import dspy_optimizer as opt
 from . import evaluation as ev
-from . import gepa_codec
+from . import gepa_codec, gepa_measurements
 from . import gepa_evidence as evidence
 from . import gepa_optimizer as gepa
 from . import heldout_policy as policy
 from .durable_evaluation import SQLiteBudget, _restore
 from .feedback_use import RetainedFeedbackUse, use_guard
-from .lineage import _token, digest
+from .lineage import Example, _token, digest
 from .materialized_use import AuthorizedBatch, BoundBatch
 from .optimization import validate_dataset
 from .storage import Store, pack, unpack, version
 
 LIFECYCLE = "refinery.dspy.lifecycle.v1"
+MaterializedCases = tuple[str, tuple[tuple[str, str], ...]]
+MaterializedEvaluation = MaterializedCases
 
 # Component-owned routing, not a resettable Session attribute. Weak values avoid
 # retaining a Session through a test/authority callback that closes over it.
@@ -299,13 +301,13 @@ class Session:
 
     def make_use_guard(
         self, store: Store, snapshot: str, **kwargs: Any
-    ) -> Callable[[], None]:
+    ) -> Callable[[], MaterializedCases | None]:
         if not self.batches():
             return use_guard(store, snapshot, **kwargs)
         purpose = kwargs["purpose"]
         phase = "optimization" if purpose == "reflection" else purpose
 
-        def check() -> None:
+        def check() -> MaterializedCases | None:
             matches = [b for b in self.batches() if b.purpose == phase]
             if len(matches) != 1:
                 raise ev.Halt("materialized_phase_batch_required")
@@ -316,7 +318,7 @@ class Session:
                 else validate_dataset(self.dataset, self.split)[1]
             )
             with batch.scope() as (registry, retained_use, selections):
-                batch.check(
+                matched = batch.check(
                     registry,
                     selections,
                     purpose=purpose,
@@ -325,6 +327,20 @@ class Session:
                 use_guard(store, snapshot, **dict(kwargs, retained_use=retained_use))()
                 batch.fence(registry, selections)
                 self.batches()
+            if phase != "evaluation":
+                return None
+            cases = tuple(
+                sorted(
+                    (
+                        gepa_measurements.case_digest(
+                            example.output.output_id, example.output.revision
+                        ),
+                        item,
+                    )
+                    for item, example in matched
+                )
+            )
+            return digest(batch.manifest), cases
 
         return check
 
@@ -396,6 +412,9 @@ class Session:
         return tuple(self.provider.calls)
 
     def guard(self, purpose: str) -> None:
+        self._guard(purpose)
+
+    def _guard(self, purpose: str) -> MaterializedCases | None:
         seal = Session.strategy_binding(self)
         if seal != self._strategy_seal:
             raise ev.Halt("lifecycle_strategy_changed")
@@ -412,9 +431,10 @@ class Session:
         )
         guards = self.guards
         callbacks = tuple(guards[p] for p in purposes)
+        materialized = None
         for callback in callbacks:
             Session.verify_authority_routes(self)
-            callback()
+            materialized = callback()
             if Session.strategy_binding(self) != seal or self._strategy_seal != seal:
                 raise ev.Halt("lifecycle_strategy_changed")
             if Session.verify_authority_routes(self) is not authority_routes:
@@ -475,6 +495,7 @@ class Session:
                 configuration_sha256=self.config,
                 candidate_sha256=str(compiled.candidate_sha256),
             )
+        return materialized
 
     def row(self, tx: Any) -> Any:
         row = tx.execute(
@@ -1137,33 +1158,151 @@ class Session:
             ):
                 raise ValueError("incomplete heldout result")
 
+    def _read_evaluated(
+        self, tx: Any, *, include_materialized: bool = False
+    ) -> tuple[dict[str, Any], str, MaterializedCases | None] | None:
+        row = self.row(tx)
+        if row is None or row[1] in {"compiling", "evaluating"}:
+            raise ev.Halt("interrupted_or_owned_dspy_phase")
+        if row[1] == "compile_blocked":
+            raise ev.Halt("DSPy_compilation_blocked")
+        if row[1] == "compiled":
+            return None
+        if row[1] != "complete":
+            raise ValueError("invalid DSPy lifecycle state")
+        materialized = None
+        if include_materialized:
+            materialized = self._guard("evaluation")
+        else:
+            self.guard("evaluation")
+        compiled, _ = self.compiled()
+        value = self.store.get(Session.evaluated_kind(self), self.key)
+        encode: Any = pack
+        if (
+            type(value) is not dict
+            or set(value) != {"version", "binding_sha256", "report"}
+            or value["version"] != self.lifecycle
+            or value["binding_sha256"] != self.binding_sha256
+            or digest(encode(value)) != row[2]
+        ):
+            raise ValueError("heldout result association changed")
+        self.verify_evaluated(value["report"], compiled)
+        if self.row(tx) != row:
+            raise ev.Halt("lifecycle_claim_changed")
+        return value["report"], row[2], materialized
+
     def recover_evaluated(self) -> dict[str, Any] | None:
         with self.store.transaction() as tx:
-            row = self.row(tx)
-            if row is None or row[1] in {"compiling", "evaluating"}:
-                raise ev.Halt("interrupted_or_owned_dspy_phase")
-            if row[1] == "compile_blocked":
-                raise ev.Halt("DSPy_compilation_blocked")
-            if row[1] == "compiled":
-                return None
-            if row[1] != "complete":
-                raise ValueError("invalid DSPy lifecycle state")
-            self.guard("evaluation")
-            compiled, _ = self.compiled()
-            value = self.store.get(Session.evaluated_kind(self), self.key)
-            encode: Any = pack
-            if (
-                type(value) is not dict
-                or set(value) != {"version", "binding_sha256", "report"}
-                or value["version"] != self.lifecycle
-                or value["binding_sha256"] != self.binding_sha256
-                or digest(encode(value)) != row[2]
-            ):
-                raise ValueError("heldout result association changed")
-            self.verify_evaluated(value["report"], compiled)
-            if self.row(tx) != row:
-                raise ev.Halt("lifecycle_claim_changed")
-            return value["report"]  # type: ignore[no-any-return]
+            verified = self._read_evaluated(tx)
+            return None if verified is None else verified[0]
+
+    def measured_heldout(self, *, include_cohort: bool = False) -> dict[str, Any]:
+        """Project exact retained GEPA attempt usage without starting evaluation."""
+        return self._read_measurement(include_cohort=include_cohort)[0]
+
+    def measured_materialized_heldout(
+        self, *, include_cohort: bool = False
+    ) -> dict[str, Any]:
+        """Bind verified measured cases to their exact authorized materialized items."""
+        measurement, heldout, _ = self._read_measurement(
+            include_materialized=True, include_cohort=include_cohort
+        )
+        return self._materialized_report(measurement, heldout)
+
+    def measured_materialized_cohorts(self) -> dict[str, Any]:
+        """Include the retained optimization case without reauthorizing training."""
+        measurement, heldout, training = self._read_measurement(
+            include_materialized=True,
+            include_cohort=True,
+            include_training_mapping=True,
+        )
+        result = self._materialized_report(measurement, heldout)
+        if training is None:
+            raise ValueError("exact retained materialized training cohort required")
+        manifest, cases = training
+        return {
+            **result,
+            "version": "runspindle.gepa-materialized-cohort-measurement.v1",
+            "training_manifest_sha256": manifest,
+            "training_cases": [{"case": case, "item_id": item} for case, item in cases],
+        }
+
+    @staticmethod
+    def _materialized_report(
+        measurement: dict[str, Any], heldout: MaterializedCases | None
+    ) -> dict[str, Any]:
+        if heldout is None:
+            raise ValueError("authorized materialized evaluation batch required")
+        manifest, cases = heldout
+        return {
+            "version": "runspindle.gepa-materialized-measurement.v1",
+            "measurement": measurement,
+            "heldout_manifest_sha256": manifest,
+            "cases": [{"case": case, "item_id": item} for case, item in cases],
+        }
+
+    def _retained_training_cases(self, train: tuple[Example, ...]) -> MaterializedCases:
+        # The original optimization guard checked the single selected item
+        # against self.train. The verified compile and ownership binding pin
+        # that example and this immutable batch. Do not reopen its registry.
+        batches = [batch for batch in self.batches() if batch.purpose == "optimization"]
+        if (
+            len(batches) != 1
+            or len(batches[0].batch.selections) != 1
+            or len(train) != 1
+            or train != self.train
+        ):
+            raise ValueError("exact retained materialized training cohort required")
+        batch = batches[0]
+        case = gepa_measurements.case_digest(
+            train[0].output.output_id, train[0].output.revision
+        )
+        return digest(batch.manifest), ((case, batch.batch.selections[0].item_id),)
+
+    def _read_measurement(
+        self,
+        *,
+        include_materialized: bool = False,
+        include_cohort: bool = False,
+        include_training_mapping: bool = False,
+    ) -> tuple[dict[str, Any], MaterializedCases | None, MaterializedCases | None]:
+        if Session.evaluated_kind(self) != "gepa_evaluated":
+            raise ValueError("exact durable GEPA session required")
+        with self.store.transaction() as tx:
+            verified = self._read_evaluated(
+                tx, include_materialized=include_materialized
+            )
+            if verified is None or verified[0]["status"] != "evaluated":
+                raise ValueError("completed GEPA heldout measurement required")
+            report, report_sha, materialized = verified
+            train, heldout = validate_dataset(self.dataset, self.split)
+            measurement = {
+                "version": "runspindle.gepa-heldout-measurement.v1",
+                "evidence_class": "offline_scripted_provider",
+                "quality": report["quality"],
+                "promotion": report["promotion"],
+                "binding_sha256": self.binding_sha256,
+                "configuration_sha256": self.config,
+                "split_sha256": self.split.sha256,
+                "report_sha256": report_sha,
+                "baseline_sha256": gepa_codec.baseline_artifact(),
+                "candidate_sha256": report["candidate_sha256"],
+                "rows": gepa_measurements.paired_rows(
+                    heldout, report["attempts"], report["predictions"]
+                ),
+            }
+            if include_cohort:
+                measurement["version"] = "runspindle.gepa-heldout-measurement.v2"
+                measurement["cohort"] = {
+                    "training_cases": gepa_measurements.case_roster(train),
+                    "heldout_cases": gepa_measurements.case_roster(heldout),
+                }
+            training = (
+                self._retained_training_cases(train)
+                if include_training_mapping
+                else None
+            )
+            return measurement, materialized, training
 
     def claim_evaluation(self) -> opt.Compiled | evidence.GEPACompiled:
         self.guard("evaluation")

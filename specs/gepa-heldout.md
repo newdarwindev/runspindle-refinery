@@ -44,6 +44,59 @@ new effects. Interrupted evaluation remains owned/blocked, not automatically
 recompiled or retried. Successful completed replay imports no framework and
 performs no provider dispatch. This is not promotion or live-quality evidence.
 
+## Read verified held-out measurements
+
+Call `Session.measured_heldout()` on the existing GEPA owner to read a completed
+report. The read verifies current evaluation access, the durable report digest,
+the exact candidate and fixed baseline, the sealed cohort, and its original
+ordered attempt receipts. It uses the same verification path as completed
+evaluation recovery. A compiled or blocked run cannot supply measurements.
+
+Use `include_cohort=True` with either measurement method for
+`runspindle.gepa-heldout-measurement.v2`. The underlying measurement adds a
+`cohort` with sorted opaque `training_cases` and `heldout_cases` from the
+owner's validated split. Consumers can compare both lists with a separate lock.
+The default v1 measurement remains available to existing readers.
+
+The `runspindle.gepa-heldout-measurement.v1` document binds the report to its owner,
+configuration, split, baseline and candidate by digest. The `rows` object contains
+paired `baseline` and `candidate` arrays sorted by opaque case identity. Each case
+identity is SHA-256 of the existing storage codec's output-ID/revision tuple.
+Each row records correctness against the retained held-out gold digest and the
+sum of settled `tokens` and `cost_micros` for that case and stage. Compilation and
+reflection charges stay in the durable run ledger. The document discloses no
+prediction text, gold text, or original output identifiers.
+
+The source is currently the offline scripted provider. Its exact-match metric
+and metered fixture charges remain synthetic. The read starts no model dispatch
+or optimizer and grants no promotion authority. A consumer still needs an exact
+case-to-cohort mapping and its independent quality, regression and cost gates.
+
+For a materialized run, `Session.measured_materialized_heldout()` wraps the same
+measurement with the verified held-out manifest digest and a one-to-one mapping
+from opaque case digest to shared materialized item ID. The original owner
+derives that mapping during the fresh evaluation grant and batch fence; no caller
+supplies the association. The wrapper requires an authorized materialized
+evaluation batch, and withdrawal blocks the whole read. It exposes opaque
+identities and adds no training read after the held-out seal.
+
+
+For a paired read, call `Session.measured_materialized_cohorts()`. The
+`runspindle.gepa-materialized-cohort-measurement.v1` wrapper includes the v2
+measurement, the existing heldout manifest and mapping, and the retained
+`training_manifest_sha256` and `training_cases` case-to-item mapping. Current
+GEPA optimizes on one selected example. The paired read requires that the
+owner's exact materialized optimization item covers the full locked training
+roster. An unmatched roster fails closed.
+
+The training mapping is historical. It comes from the verified compile and
+immutable ownership binding, with no training item reads or optimization
+authority callbacks after the seal. The read still requires fresh evaluation
+access and the exact heldout materialization. Consumers must separately verify
+current training use if they need it. The heldout-only API keeps its existing
+report versions and behavior.
+
+
 ## Adversarial component coverage
 
 - Changed candidate/instruction/history/digest and cross-codec input before runtime.

@@ -7,6 +7,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -91,7 +92,9 @@ class ReviewedCorrectionTests(unittest.TestCase):
         self.assertEqual(item, self.add())
         self.assertEqual(item["output_sha256"], digest(self.gold))
         self.assertNotEqual(item["output_sha256"], self.f.output.sha256)
-        with sqlite3.connect(f"file:{self.path}?mode=ro", uri=True) as observer:
+        with closing(
+            sqlite3.connect(f"file:{self.path}?mode=ro", uri=True)
+        ) as observer:
             content, raw = observer.execute(
                 "SELECT output,receipt FROM items"
             ).fetchone()

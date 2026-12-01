@@ -304,6 +304,30 @@ class DatasetRegistry:
         ).fetchone():
             raise ValueError("dataset item withdrawn")
 
+        row = self.db.execute(
+            "SELECT dataset,source,receipt FROM items WHERE item_id=?", (item_id,)
+        ).fetchone()
+        if row is None:
+            return
+        dataset, occurrence, raw = row
+        receipt = json.loads(raw)
+        if receipt["version"] != "refinery.corrected-materialization-receipt.v1":
+            return
+        # Recollecting the same reviewed event can change the snapshot/item ID.
+        # A historical tombstone also bars those siblings after the first withdrawal.
+        withdrawn = self.db.execute(
+            "SELECT i.receipt FROM items i JOIN withdrawals w ON i.item_id=w.item_id "
+            "WHERE i.dataset=? AND i.source=?",
+            (dataset, occurrence),
+        )
+        for (prior_raw,) in withdrawn:
+            prior = json.loads(prior_raw)
+            if (
+                prior["version"] == receipt["version"]
+                and prior["reviewed_correction"] == receipt["reviewed_correction"]
+            ):
+                raise ValueError("reviewed dataset correction withdrawn")
+
     def materialize(
         self,
         source: RetainedSource,
@@ -443,6 +467,8 @@ class DatasetRegistry:
         if destination != expected_destination:
             raise ValueError("exact export destination required")
         item = self._bound_item(item_id, source)
+        if item.correction is not None:
+            raise ValueError("reviewed correction is local-only")
         encoded_destination = c.canonical(destination)
         if (
             type(destination) is not dict

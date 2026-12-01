@@ -169,6 +169,98 @@ class ReviewedCorrectionTests(unittest.TestCase):
             self.f.store.db.execute("SELECT count(*) FROM attempts").fetchone(), (0,)
         )
 
+    def test_withdrawn_correction_blocks_existing_and_future_snapshot_siblings(
+        self,
+    ) -> None:
+        first = self.add()
+        reviewed = []
+        for seed in ("case-0", "case-1", "case-2", "case-4", "case-5", "case-6"):
+            snapshot = self.f.collect(seed=seed)
+            _, split = self.f.store.lineage(snapshot)
+            if split.partition(self.f.source.family_id) == first["split"]:
+                reviewed.append(
+                    replace(
+                        self.source,
+                        snapshot=snapshot,
+                        use=replace(
+                            self.source.use,
+                            approve_use=lambda req, wanted=snapshot: req.snapshot_sha256
+                            == wanted
+                            and req.purpose
+                            in {
+                                "dataset_materialization",
+                                "optimization",
+                                "feedback_projection",
+                            },
+                        ),
+                    )
+                )
+            if len(reviewed) == 2:
+                break
+        self.assertEqual(len(reviewed), 2)
+        existing, future = reviewed
+        sibling = self.add(existing)
+        self.assertNotEqual(first["item_id"], sibling["item_id"])
+        selections = (Selection(sibling["item_id"], existing),)
+        manifest, _ = capture(
+            self.registry,
+            selections,
+            purpose="optimization",
+            approve=self.permit,
+            permission_ref=self.ref,
+        )
+        self.registry.withdraw(
+            first["item_id"],
+            approve=lambda d, p, r: d == first and p == "withdraw" and r == self.ref,
+            permission_ref=self.ref,
+        )
+        reopened = DatasetRegistry(self.path)
+        self.addCleanup(reopened.close)
+        with self.assertRaisesRegex(ValueError, "withdrawn"):
+            read(
+                manifest,
+                reopened,
+                selections,
+                purpose="optimization",
+                approve=self.permit,
+                permission_ref=self.ref,
+            )
+        for source in (existing, future):
+            with self.assertRaisesRegex(ValueError, "withdrawn"):
+                reopened.materialize(
+                    source, "invoices", approve=self.permit, permission_ref=self.ref
+                )
+        self.assertEqual(
+            reopened.db.execute("SELECT count(*) FROM items").fetchone(), (2,)
+        )
+        self.assertEqual(
+            reopened.db.execute("SELECT count(*) FROM withdrawals").fetchone(), (1,)
+        )
+
+    def test_legacy_export_cannot_upload_a_reviewed_correction(self) -> None:
+        from refinery.dataset_export import Destination, Export
+
+        source = replace(
+            self.source, use=replace(self.source.use, approve_use=lambda req: True)
+        )
+        item = self.add(source)
+        destination = Destination(
+            "https://synthetic.invalid", "project", "dataset", "remote", item["split"]
+        )
+        export = Export(
+            source.store,
+            self.registry,
+            source,
+            item["item_id"],
+            destination,
+            approve=lambda request, purpose, ref: True,
+            permission_ref=self.ref,
+        )
+        with self.assertRaisesRegex(ValueError, "local-only"):
+            export.capture()
+        for kind in ("intent", "attempt", "readback"):
+            self.assertIsNone(export.record(kind))
+
     def test_wrong_review_original_or_grant_creates_no_item(self) -> None:
         for field, value in (
             ("corrected_sha256", digest(b"match:108")),

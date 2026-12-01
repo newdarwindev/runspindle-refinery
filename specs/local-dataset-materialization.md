@@ -119,7 +119,12 @@ checked through the existing authorities. All subsequent reads require the
 reviewed binding and the separately permitted purpose. The SQLite receipt records
 both digests, selected event, rule and original occurrence. Item identity binds
 the snapshot and review, while cross-split checks use the original occurrence,
-family and input. A withdrawn item stays unavailable.
+family and input. Withdrawing a corrected item also withdraws the same reviewed
+event for its original occurrence in that dataset. Older stored siblings and a
+later recollection under a different snapshot share this fence. A separately
+reviewed event or a different dataset has its own scope. Ordinary item
+withdrawal keeps its existing scope. Exporting reviewed corrections is refused
+before the version-one dataset export outbox can capture an intent.
 
 The component qualification creates a local immutable item, captures and reads
 a versioned batch and observes withdrawal. Downstream durable optimizer admission

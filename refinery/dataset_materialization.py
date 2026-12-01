@@ -11,12 +11,12 @@ import os
 import re
 import sqlite3
 import stat
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
 
 from . import dataset_contract as c
-from .feedback_projection import Observation, RetainedSource
+from .feedback_projection import Observation, RetainedSource, ReviewedCorrection
 from .feedback_use import use_guard
 from .heldout_policy import check as check_holdout
 
@@ -29,12 +29,17 @@ class Prepared:
     input_bytes: bytes
     output_bytes: bytes
     observation: Observation
+    correction: ReviewedCorrection | None = None
 
 
 def prepare(source: RetainedSource, dataset: str) -> Prepared:
     if type(source) is not RetainedSource:
         raise ValueError("exact retained source required")
-    observation = source.observe("local-dataset:" + dataset)
+    observation = (
+        source.observe("local-dataset:" + dataset)
+        if source.correction is None
+        else source.observe_materialization(dataset)
+    )
     if (
         observation.state != "active"
         or not observation.authority["collection_allowed"]
@@ -52,25 +57,51 @@ def prepare(source: RetainedSource, dataset: str) -> Prepared:
     if len(selected) != 1:
         raise ValueError("exact source selection required")
     matches = [example for example in data.examples if selected[0] in example.feedback]
-    if len(matches) != 1 or matches[0].gold != matches[0].output.content:
+    if len(matches) != 1:
         raise ValueError("exact eligible output required")
     example = matches[0]
     # Preserve original source text exactly as a JSON string, never infer a
     # transformation, task template, semantic deduplication or rewritten answer.
     input_value = example.source.content.decode("utf-8")
-    output = example.output.content
+    output = example.gold
+    occurrence = observation.key
+    if (
+        example.output.sha256 != selected[0].output_sha256
+        or c.digest(example.output.content) != selected[0].output_sha256
+    ):
+        raise ValueError("target artifact changed")
+    if source.correction is None:
+        if output != example.output.content:
+            raise ValueError("exact eligible output required")
+    else:
+        if (
+            example.rule_id != source.correction.rule_id
+            or example.output.sha256 != source.correction.original_sha256
+            or output != selected[0].correction
+            or c.digest(output) != source.correction.corrected_sha256
+        ):
+            raise ValueError("retained gold does not match the reviewed correction")
+        occurrence = c.digest(
+            c.canonical(
+                {
+                    "occurrence_sha256": occurrence,
+                    "snapshot_sha256": source.snapshot,
+                    "reviewed_correction": asdict(source.correction),
+                }
+            )
+        )
     family = c.digest(c.canonical({"refinery_source_family": example.source.family_id}))
     descriptor = c.binding(
         dataset,
-        observation.key,
+        occurrence,
         input_value,
         output,
         family,
         split.partition(example.source.family_id),
     )
-    if descriptor["output_sha256"] != selected[0].output_sha256:
-        raise ValueError("target artifact changed")
-    return Prepared(descriptor, c.canonical(input_value), output, observation)
+    return Prepared(
+        descriptor, c.canonical(input_value), output, observation, source.correction
+    )
 
 
 def cohort_check(source: RetainedSource, item: Prepared, purpose: str) -> None:
@@ -119,20 +150,26 @@ def retained_source_fence(source: RetainedSource) -> None:
 
 def provenance_receipt(source: RetainedSource, item: Prepared, reference: str) -> bytes:
     value = source.store.get("lineage", source.snapshot)
-    return c.canonical(
-        dict(
-            version="refinery.materialization-receipt.v1",
-            item_id=item.descriptor["item_id"],
-            snapshot_sha256=source.snapshot,
-            collection_receipt_sha256=value["collection_evidence"],
-            batch_sha256=value["batch_sha256"],
-            selected_event_sha256=source.selection.event_sha256,
-            source_observation_sha256=item.observation.provenance,
-            permission_reference_sha256=c.digest(reference.encode("ascii")),
-            purpose="materialize",
-            permission_scope="historical_not_current_authority",
-        )
+    receipt: dict[str, Any] = dict(
+        version="refinery.materialization-receipt.v1",
+        item_id=item.descriptor["item_id"],
+        snapshot_sha256=source.snapshot,
+        collection_receipt_sha256=value["collection_evidence"],
+        batch_sha256=value["batch_sha256"],
+        selected_event_sha256=source.selection.event_sha256,
+        source_observation_sha256=item.observation.provenance,
+        permission_reference_sha256=c.digest(reference.encode("ascii")),
+        purpose="materialize",
+        permission_scope="historical_not_current_authority",
     )
+    if item.correction is not None:
+        receipt.update(
+            version="refinery.corrected-materialization-receipt.v1",
+            purpose="materialize_correction",
+            original_occurrence_sha256=item.observation.key,
+            reviewed_correction=asdict(item.correction),
+        )
+    return c.canonical(receipt)
 
 
 def authorize(check: Authority, item: Prepared, purpose: str, reference: str) -> None:
@@ -142,7 +179,12 @@ def authorize(check: Authority, item: Prepared, purpose: str, reference: str) ->
         or not re.fullmatch(r"[A-Za-z0-9_.:-]+", reference)
     ):
         raise ValueError("explicit opaque permission reference required")
-    if check(dict(item.descriptor), purpose, reference) is not True:
+    binding = dict(item.descriptor)
+    if item.correction is not None:
+        binding["reviewed_correction"] = asdict(item.correction)
+        if purpose == "materialize":
+            purpose = "materialize_correction"
+    if check(binding, purpose, reference) is not True:
         raise ValueError("dataset permission denied")
 
 
@@ -283,7 +325,7 @@ class DatasetRegistry:
                 (
                     dataset,
                     d["split"],
-                    d["source_identity_sha256"],
+                    item.observation.key,
                     d["family_sha256"],
                     d["input_sha256"],
                 ),
@@ -307,7 +349,7 @@ class DatasetRegistry:
                 (
                     d["item_id"],
                     dataset,
-                    d["source_identity_sha256"],
+                    item.observation.key,
                     d["family_sha256"],
                     d["input_sha256"],
                     d["split"],
@@ -318,6 +360,8 @@ class DatasetRegistry:
             authorize(approve, item, "materialize", permission_ref)
             if prepare(source, dataset) != item:
                 raise ValueError("dataset source changed during materialization")
+            if item.correction is not None:
+                verify_use(source, item, "dataset_materialization")
             retained_source_fence(source)
             cohort_check(source, item, "dataset_materialization")
             self.available(d["item_id"])
@@ -364,6 +408,8 @@ class DatasetRegistry:
         authorize(approve, item, purpose, permission_ref)
         if prepare(source, item.descriptor["dataset"]) != item:
             raise ValueError("dataset source changed during use")
+        if item.correction is not None:
+            verify_use(source, item, purpose)
         retained_source_fence(source)
         cohort_check(source, item, purpose)
         self.available(item_id)

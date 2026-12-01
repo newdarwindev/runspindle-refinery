@@ -98,3 +98,34 @@ checks passed. Repo-wide static quality reported the same Linux-only
 7b3fde62dda082970ceba5480409f47aff0163b66c98592709679464fd8d4f74  dependencies/tether-feedback.json
 9cbe1331549216b953f2922f1e8321357ca82bb985e1ea595c87fcee8a8fdc84  requirements-quality.txt
 ```
+
+## Materializing a reviewed signed correction
+
+An optional `ReviewedCorrection` on the retained source identifies the selected
+signed correction event, the original output digest, the independently expected
+corrected digest and the approved gold rule. The local dataset path compares
+these with the authentic Tether event, original target/revision, collected
+feedback and immutable lineage gold. The exact signed correction supplies the
+new item's output bytes. The lineage snapshot keeps the original output bytes.
+Ordinary feedback projection and legacy item creation continue to require
+attributable thumbs-up feedback and the original output.
+
+The external item authority must now grant `materialize_correction` for the
+descriptor, all four review fields and the permission reference. Its job is to
+compare the proposed binding with an independent review. Neither the signed
+label nor the review fields grant permission on their own. Data collection,
+training consent and current use of the exact retained snapshot/target are
+checked through the existing authorities. All subsequent reads require the
+reviewed binding and the separately permitted purpose. The SQLite receipt records
+both digests, selected event, rule and original occurrence. Item identity binds
+the snapshot and review, while cross-split checks use the original occurrence,
+family and input. A withdrawn item stays unavailable.
+
+The component qualification creates a local immutable item, captures and reads
+a versioned batch and observes withdrawal. Downstream durable optimizer admission
+still compares materialized bytes with the original artifact. There is no new
+optimizer, remote projection, export or activation path in this change.
+
+```sh
+RUNSPINDLE_TETHER_SOURCE=/path/to/pinned/tether python3 -B -m unittest discover -s tests -p test_reviewed_correction_materialization.py
+```

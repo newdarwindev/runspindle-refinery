@@ -101,6 +101,17 @@ The [pinned shared fixture consumer](docs/SHARED_FIXTURES.md) tests refinery fee
 Run `python3 tools/validate.py` for all implemented structural, language, fixture, artifact and mutation checks in this repository. The same entrypoint runs on trusted `main` and `ci/*` pushes and manual qualification using disposable Strix x64 guests. Logs include the checkout SHA, image/tool identities, command results and applicable artifact checksums. Unimplemented builds and product acceptance remain explicit in `STATUS.json`; blocked acceptance workflows retain their failing conclusions. ARM64 images are not required for standard repository validation. The [native-framework target policy](specs/dspy-native-qualification.md#target-policy) separates opt-in ARM64 reproduction from any x64 framework claims.
 
 
+The [manual evaluation workflow](.github/workflows/evaluation.yml) runs a
+separate synthetic evidence gate. It rehearses candidate and rollback receipts
+([#119](https://github.com/newdarwindev/runspindle-refinery/issues/119)) and
+dependency-ordered exact-head review
+([#121](https://github.com/newdarwindev/runspindle-refinery/issues/121)).
+It also checks locked held-out labels with a scripted provider and compares
+registry decisions with exact bytes and effect counts from a disposable local
+loader. Missing readback leaves the result unknown until exact evidence
+returns. The workflow covers synthetic fixtures only. Live provider, export,
+and production acceptance require separate evidence.
+
 The [issue #1 acceptance map](specs/issue1-acceptance.md) identifies offline criteria and the separate pinned DSPy prerequisite.
 
 Read [the component-specific technical intent](specs/desired-intent.md) for interfaces, privacy boundaries and acceptance obligations.

@@ -327,6 +327,35 @@ with Store(sys.argv[1]) as store:
                 dict(result, candidate_sha256="a" * 64), self.compiled
             )
 
+    def test_training_label_cannot_replace_locked_heldout_label(self) -> None:
+        result = self.evaluate_fixture()
+        predictions = result["predictions"]
+        index = next(i for i, row in enumerate(predictions) if row[0] == "candidate")
+        stage, output_id, revision, answer = predictions[index]
+        deltas = (
+            (stage, output_id, revision, digest(self.h.example.gold)),
+            (
+                stage,
+                self.h.example.output.output_id,
+                self.h.example.output.revision,
+                answer,
+            ),
+        )
+        self.assertNotEqual(deltas[0][3], answer)
+        before = list(self.s.provider.calls)
+        for altered in deltas:
+            with self.subTest(altered=altered), self.assertRaises(ValueError):
+                self.s.verify_evaluated(
+                    dict(
+                        result,
+                        predictions=predictions[:index]
+                        + (altered,)
+                        + predictions[index + 1 :],
+                    ),
+                    self.compiled,
+                )
+        self.assertEqual(self.s.provider.calls, before)
+
     def test_unknown_heldout_reservation_remains_charged_and_stops_retries(
         self,
     ) -> None:

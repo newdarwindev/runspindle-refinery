@@ -3,9 +3,12 @@
 import importlib
 import json
 import socket
+import sqlite3
 import subprocess
 import sys
 import unittest
+from contextlib import closing
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, cast
 from unittest.mock import patch
@@ -187,6 +190,74 @@ with Store(root/'refinery.sqlite') as store:
             },
         )
         self.assertEqual(receipt["output"]["output"], "answerone")
+
+    def test_missing_candidate_and_rollback_readbacks_preserve_unknown(self) -> None:
+        registry, first, first_approval = self.candidate()
+        _, second, second_approval = self.candidate("two")
+        adapter = self.adapter()
+        registry.begin(VERSION, "first", first, first_approval, expected_generation=0)
+        self.assertEqual(registry.load(VERSION, "first", adapter), "active")
+        registry.begin(
+            VERSION, "second", second, second_approval, expected_generation=1
+        )
+        expected_calls = [("first", first_approval.candidate_sha256)]
+
+        for activation, generation, key, previous, output in (
+            ("second", 2, second, first, "answertwo"),
+            ("rollback", 3, first, second, "answerone"),
+        ):
+            with self.subTest(activation=activation):
+                if activation == "rollback":
+                    registry.rollback(
+                        VERSION, activation, "local", expected_generation=2
+                    )
+                expected = self.store.get("candidate", key)
+                expected_digest = sha256(expected["content"]).hexdigest()
+                expected_calls.append((activation, expected_digest))
+                with patch.object(adapter, "readback", return_value=None):
+                    self.assertEqual(
+                        registry.load(VERSION, activation, adapter), "unknown"
+                    )
+                    self.assertEqual(
+                        registry.load(VERSION, activation, adapter), "unknown"
+                    )
+                    self.assertEqual(
+                        registry.state("local"),
+                        {
+                            "generation": generation,
+                            "active": previous,
+                            "pending": activation,
+                        },
+                    )
+                with patch.object(
+                    adapter, "load", side_effect=AssertionError("duplicate load")
+                ) as forbidden:
+                    self.assertEqual(
+                        registry.reconcile(VERSION, activation, adapter), "active"
+                    )
+                    forbidden.assert_not_called()
+                # The loader has a separate database. Observe its bytes and
+                # effect log directly, independent of the registry's report.
+                with closing(sqlite3.connect(self.directory / "serving.sqlite")) as db:
+                    row = db.execute(
+                        "SELECT activation,generation,digest,content FROM active "
+                        "WHERE environment='local'"
+                    ).fetchone()
+                    self.assertEqual(
+                        row,
+                        (activation, generation, expected_digest, expected["content"]),
+                    )
+                    self.assertEqual(
+                        db.execute(
+                            "SELECT activation,digest FROM calls ORDER BY rowid"
+                        ).fetchall(),
+                        expected_calls,
+                    )
+                self.assertEqual(registry.state("local")["active"], key)
+                self.assertEqual(
+                    adapter.predict("local", "hello"),
+                    {"output": output, "candidate_sha256": expected_digest},
+                )
 
     def test_unclaimed_intent_cannot_adopt_matching_loaded_bytes(self) -> None:
         registry, adapter, expected = self.pending()

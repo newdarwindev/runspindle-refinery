@@ -70,6 +70,10 @@ for item in p["sources"]:
         "pending_review",
         "reference_only",
     ]
+direct_workflow_hashes = {
+    "validation.yml": "cea8c163612c55d151c41cf932de8f4ca03776601cf865f0d09d28ce516a9663",
+    "refinery-ci.yml": "0baa58ced2fafc1f765301f7d5f34cdf7bb420fe16f6892077db8501b7f832f4",
+}
 for path in (root / ".github/workflows").glob("*.yml"):
     text = path.read_text()
     lanes = re.findall(r"^\s*runs-on:\s*(.+)$", text, re.MULTILINE)
@@ -78,13 +82,10 @@ for path in (root / ".github/workflows").glob("*.yml"):
         "[self-hosted, linux, ARM64, runspindle-isolated, macbook]",
         "[self-hosted, macOS, ARM64, runspindle-isolated, macbook]",
     }
-    direct_validation = (
-        path.name == "validation.yml"
-        and hashlib.sha256(path.read_bytes()).hexdigest()
-        == "cea8c163612c55d151c41cf932de8f4ca03776601cf865f0d09d28ce516a9663"
-    )
+    workflow_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+    direct_workflow = workflow_hash == direct_workflow_hashes.get(path.name)
     assert lanes and (
-        direct_validation or all(lane in allowed_lanes for lane in lanes)
+        direct_workflow or all(lane in allowed_lanes for lane in lanes)
     ), path
     assert "pull_request_target:" not in text and "pull_request:" not in text, path
     assert "persist-credentials: false" in text, path

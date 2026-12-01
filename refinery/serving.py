@@ -11,11 +11,21 @@ import math
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Callable, Iterator, Protocol, cast
+from typing import Any, Callable, Iterator, Protocol, TypedDict, cast
 
-from .evaluation import Report, _integer
-from .lineage import MAX_BYTES, MAX_RECORDS, _bytes, _hash, _token, digest
-from .storage import TYPES, Store, pack, version
+from .durable_evaluation import verify_evaluation_pass
+from .evaluation import Experiment, Report, _integer
+from .lineage import (
+    MAX_BYTES,
+    MAX_RECORDS,
+    Dataset,
+    LockedSplit,
+    _bytes,
+    _hash,
+    _token,
+    digest,
+)
+from .storage import TYPES, VERSION, Store, pack, unpack, version
 
 
 @dataclass(frozen=True)
@@ -79,6 +89,12 @@ class Approval:
 TYPES.update({"Policy": Policy, "SamplePolicy": SamplePolicy, "Approval": Approval})
 
 
+class ServingIdentity(TypedDict):
+    activation_id: str
+    generation: int
+    candidate_sha256: str
+
+
 class ServingAdapter(Protocol):
     def load(
         self,
@@ -87,14 +103,27 @@ class ServingAdapter(Protocol):
         generation: int,
         candidate_sha256: str,
         content: bytes,
-        predecessor_sha256: str | None,
+        predecessor: ServingIdentity | None,
+        /,
     ) -> bool: ...
     def readback(self, environment: str) -> Any: ...
 
 
+def _unique_program_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate program field")
+        result[key] = value
+    return result
+
+
 def program(content: bytes) -> Any:
     _bytes(content)
-    value = json.loads(content)
+    try:
+        value = json.loads(content, object_pairs_hook=_unique_program_fields)
+    except (ValueError, RecursionError):
+        value = None
     if (
         type(value) is not dict
         or set(value) != {"format", "responses"}
@@ -216,7 +245,7 @@ class LocalServing:
         generation: int,
         candidate_sha256: str,
         content: bytes,
-        predecessor_sha256: str | None,
+        predecessor_sha256: ServingIdentity | str | None,
     ) -> bool:
         _token(activation_id)
         _token(environment)
@@ -225,6 +254,22 @@ class LocalServing:
         if digest(content) != candidate_sha256:
             raise ValueError("candidate bytes changed")
         program(content)  # parse/validate before replacing the prior bytes
+        predecessor = predecessor_sha256
+        if type(predecessor) is dict:
+            if not _readback_matches(predecessor, predecessor):
+                raise ValueError("invalid serving predecessor")
+            _token(predecessor["activation_id"])
+            _integer(predecessor["generation"], positive=True)
+            _hash(predecessor["candidate_sha256"])
+            predecessor = ServingIdentity(
+                activation_id=predecessor["activation_id"],
+                generation=predecessor["generation"],
+                candidate_sha256=predecessor["candidate_sha256"],
+            )
+        elif type(predecessor) is str:
+            _hash(predecessor)
+        elif predecessor is not None:
+            raise ValueError("invalid serving predecessor")
         with self._transaction():
             self.db.execute(
                 "INSERT INTO calls(action,activation,digest) VALUES('load',?,?)",
@@ -235,7 +280,7 @@ class LocalServing:
                 if old[3] != content:
                     raise ValueError("changed idempotent activation bytes")
             else:
-                if (old[2] if old else None) != predecessor_sha256 or (
+                if not _predecessor_matches(old, predecessor) or (
                     old and generation <= old[1]
                 ):
                     raise ValueError("serving predecessor or generation conflict")
@@ -281,6 +326,22 @@ def _readback_matches(observed: Any, expected: Any) -> bool:
     )
 
 
+def _predecessor_matches(row: Any, expected: ServingIdentity | str | None) -> bool:
+    if row is None:
+        return expected is None
+    if type(expected) is str:
+        # Keep the direct synthetic loader's historical digest-only API.
+        return bool(row[2] == expected)
+    return expected is not None and _readback_matches(
+        {
+            "activation_id": row[0],
+            "generation": row[1],
+            "candidate_sha256": row[2],
+        },
+        expected,
+    )
+
+
 def _score_counts(report: Report) -> tuple[int, int, int]:
     """Decode canonical exact-match ratios, not new evidence authentication.
 
@@ -318,6 +379,10 @@ def _score_counts(report: Report) -> tuple[int, int, int]:
     return counts[0], counts[1], denominator
 
 
+_ActivationRow = tuple[str, int, str, str | None, str]
+_RollbackHistory = tuple[_ActivationRow, _ActivationRow]
+
+
 class Registry:
     def __init__(self, store: Store, *, verify_approval=None):
         self.store, self.verify_approval = store, verify_approval
@@ -329,13 +394,18 @@ class Registry:
         type(policy).__post_init__(policy)
         experiment = self.store.get("experiment", experiment_id)
         row = self.store.db.execute(
-            "SELECT state,report FROM experiments WHERE identity=?", (experiment_id,)
+            "SELECT state,report,binding FROM experiments WHERE identity=?",
+            (experiment_id,),
         ).fetchone()
         if not row or row[0] != "complete":
             raise ValueError("evaluation is not durably complete")
         report_sha = row[1]
         report = self.store.get("report", report_sha)
-        if type(report) is not Report or digest(pack(report)) != report_sha:
+        if (
+            type(experiment) is not Experiment
+            or type(report) is not Report
+            or digest(pack(report)) != report_sha
+        ):
             raise ValueError("evaluation evidence changed")
         usage = dict(report.usage)
         if (
@@ -380,7 +450,7 @@ class Registry:
             experiment.config_sha256,
         ):
             raise ValueError("evaluation artifact bindings changed")
-        experiment.__post_init__()
+        cast(Callable[[], None], experiment.__post_init__)()
         program(experiment.candidate)
         policy_sha = digest(pack(policy))
         candidate = {
@@ -392,6 +462,34 @@ class Registry:
         }
         key = digest(pack(candidate))
         with self.store.transaction() as tx:
+            current = tx.execute(
+                "SELECT state,report,binding FROM experiments WHERE identity=?",
+                (experiment_id,),
+            ).fetchone()
+            if (
+                current != row
+                or digest(pack(self.store.get("report", report_sha))) != report_sha
+            ):
+                raise ValueError("evaluation ownership changed")
+            binding = unpack(row[2])
+            if (
+                type(binding) is not tuple
+                or len(binding) != 4
+                or row[2] != pack((VERSION, binding[1], experiment, binding[3]))
+            ):
+                raise ValueError("invalid evaluation binding")
+            lineage = cast(
+                Callable[[str], tuple[Dataset, LockedSplit]], self.store.lineage
+            )
+            dataset, split = lineage(binding[1])
+            if (split.dataset_sha256, split.sha256) != (
+                experiment.dataset_sha256,
+                experiment.split_sha256,
+            ):
+                raise ValueError("evaluation lineage changed")
+            verify_evaluation_pass(
+                tx, experiment_id, report, experiment, dataset, split
+            )
             self.store.put(tx, "policy", policy_sha, policy)
             self.store.put(tx, "candidate", key, candidate)
         return key
@@ -506,14 +604,32 @@ class Registry:
 
     def begin(
         self,
-        api_version,
-        activation_id,
-        candidate_key,
+        api_version: str,
+        activation_id: str,
+        candidate_key: str,
         approval: Approval,
         *,
-        expected_generation,
-    ):
-        version(api_version)
+        expected_generation: int,
+    ) -> str:
+        return self._begin(
+            api_version,
+            activation_id,
+            candidate_key,
+            approval,
+            expected_generation=expected_generation,
+        )
+
+    def _begin(
+        self,
+        api_version: str,
+        activation_id: str,
+        candidate_key: str,
+        approval: Approval,
+        *,
+        expected_generation: int,
+        rollback_history: _RollbackHistory | None = None,
+    ) -> str:
+        cast(Callable[[str], None], version)(api_version)
         _token(activation_id)
         _hash(candidate_key)
         _integer(expected_generation)
@@ -529,6 +645,7 @@ class Registry:
             or digest(candidate["content"]) != candidate["candidate_sha256"]
         ):
             raise ValueError("candidate identity changed")
+        program(candidate["content"])
         if (
             approval.candidate_sha256,
             approval.evaluation_sha256,
@@ -565,6 +682,17 @@ class Registry:
                 raise ValueError("promotion compare-and-swap conflict")
             if state["active"] == candidate_key:
                 raise ValueError("candidate already active")
+            if rollback_history is not None:
+                if (
+                    self._rollback_history(environment, expected_generation)
+                    != rollback_history
+                ):
+                    raise ValueError("rollback history changed during approval")
+                if (
+                    pack(store.get("approval", rollback_history[1][4]))
+                    != approval_bytes
+                ):
+                    raise ValueError("rollback approval changed during verification")
             self.store.room(tx, "activations")
             evidence = digest(pack(approval))
             self.store.put(tx, "approval", evidence, approval)
@@ -595,6 +723,35 @@ class Registry:
             raise ValueError("unknown activation")
         return row
 
+    def _dispatch_predecessor(
+        self, environment: str, generation: int, key: str | None
+    ) -> ServingIdentity | None:
+        if key is None:
+            return None
+        _hash(key)
+        candidate = self.store.get("candidate", key)
+        if (
+            digest(pack(candidate)) != key
+            or candidate["environment"] != environment
+            or digest(candidate["content"]) != candidate["candidate_sha256"]
+        ):
+            raise ValueError("dispatch predecessor binding changed")
+        row = self.store.db.execute(
+            "SELECT identity,generation FROM activations WHERE environment=? "
+            "AND candidate=? AND state='active' AND generation<? "
+            "ORDER BY generation DESC LIMIT 1",
+            (environment, key, generation),
+        ).fetchone()
+        if row is None:
+            raise ValueError("dispatch predecessor activation unavailable")
+        _token(row[0])
+        _integer(row[1], positive=True)
+        return {
+            "activation_id": row[0],
+            "generation": row[1],
+            "candidate_sha256": candidate["candidate_sha256"],
+        }
+
     def _authorize_load(self, activation_id: str, expected: Any) -> Any:
         """Fresh approval at dispatch, not perpetual authority from stored intent.
 
@@ -602,6 +759,7 @@ class Registry:
         mutable ownership again after its callback, before returning exact bytes.
         This is not an atomic transaction with an external serving target.
         """
+        store, verifier = self.store, self.verify_approval
         environment, generation, key, predecessor, _ = expected
         ownership = {
             "generation": generation,
@@ -644,16 +802,15 @@ class Registry:
             or approval.environment != environment
         ):
             raise ValueError("activation approval binding changed")
-        old_digest = (
-            self.store.get("candidate", predecessor)["candidate_sha256"]
-            if predecessor
-            else None
-        )
+        prior = self._dispatch_predecessor(environment, generation, predecessor)
         expected_actor = approval.actor
+        program(candidate["content"])
         try:
-            actor = self.verify_approval(approval) if self.verify_approval else None
+            actor = verifier(approval) if verifier else None
         except Exception:
             actor = None
+        if self.store is not store or self.verify_approval is not verifier:
+            raise ValueError("activation approval denied: dispatch context changed")
         if (
             type(actor) is not str
             or actor != expected_actor
@@ -669,9 +826,10 @@ class Registry:
             != (approval_key,)
             or pack(self.store.get("approval", approval_key)) != approval_bytes
             or pack(self.store.get("candidate", key)) != candidate_bytes
+            or self._dispatch_predecessor(environment, generation, predecessor) != prior
         ):
             raise ValueError("activation binding changed during approval")
-        return candidate, old_digest
+        return candidate, prior
 
     def load(
         self,
@@ -682,6 +840,7 @@ class Registry:
         checkpoint=lambda _: None,
     ):
         version(api_version)
+        store, verifier = self.store, self.verify_approval
         environment, generation, key, predecessor, state = self._intent(activation_id)
         if state != "intent":
             return self.reconcile(api_version, activation_id, adapter)
@@ -689,7 +848,7 @@ class Registry:
             activation_id, (environment, generation, key, predecessor, state)
         )
         # Claim dispatch durably. A second caller must read back; never reload unknown.
-        with self.store.transaction() as tx:
+        with store.transaction() as tx:
             changed = tx.execute(
                 "UPDATE activations SET state='unknown' WHERE identity=? AND state='intent'",
                 (activation_id,),
@@ -697,7 +856,9 @@ class Registry:
         if not changed:
             return self.reconcile(api_version, activation_id, adapter)
         checkpoint("before_candidate_load")
-        candidate, old_digest = self._authorize_load(
+        if self.store is not store or self.verify_approval is not verifier:
+            raise ValueError("activation approval denied: dispatch context changed")
+        candidate, prior = self._authorize_load(
             activation_id, (environment, generation, key, predecessor, "unknown")
         )
         try:
@@ -707,7 +868,7 @@ class Registry:
                 generation,
                 candidate["candidate_sha256"],
                 candidate["content"],
-                old_digest,
+                prior,
             )
         except Exception:
             # A thrown exception may follow an actual load: keep unknown until readback.
@@ -754,6 +915,7 @@ class Registry:
         candidate_bytes = pack(candidate)
         if digest(candidate_bytes) != key:
             raise ValueError("candidate identity changed")
+        program(candidate["content"])
         expected = {
             "activation_id": activation_id,
             "generation": generation,
@@ -830,8 +992,9 @@ class Registry:
                 )
         return outcome
 
-    def rollback(self, api_version, activation_id, environment, *, expected_generation):
-        version(api_version)
+    def _rollback_history(
+        self, environment: str, expected_generation: int
+    ) -> _RollbackHistory:
         state = self.state(environment)
         if (
             state["generation"] != expected_generation
@@ -839,29 +1002,45 @@ class Registry:
             or state["active"] is None
         ):
             raise ValueError("rollback ownership or history unavailable")
-        row = self.store.db.execute(
-            "SELECT predecessor FROM activations WHERE environment=? AND candidate=? AND state='active' ORDER BY generation DESC LIMIT 1",
-            (environment, state["active"]),
-        ).fetchone()
-        if not row or not row[0]:
-            raise ValueError("no approved predecessor")
-        predecessor = row[0]
-        candidate = self.store.get("candidate", predecessor)
-        if digest(candidate["content"]) != candidate["candidate_sha256"]:
-            raise ValueError("rollback bytes changed")
-        program(candidate["content"])
-        # Use previously independently authenticated evidence, still bound to the environment.
-        approved = self.store.db.execute(
-            "SELECT approval FROM activations WHERE environment=? AND candidate=? AND state='active' ORDER BY generation DESC LIMIT 1",
-            (environment, predecessor),
-        ).fetchone()
-        if not approved:
-            raise ValueError("predecessor approval unavailable")
-        approval = self.store.get("approval", approved[0])
-        return self.begin(
+        rows = self.store.db.execute(
+            "SELECT identity,generation,candidate,predecessor,approval FROM activations "
+            "WHERE environment=? AND state='active' ORDER BY generation DESC LIMIT 2",
+            (environment,),
+        ).fetchall()
+        if len(rows) != 2:
+            raise ValueError("rollback has no approved predecessor")
+        head, previous = rows
+        for activation, generation, candidate, _, approval in rows:
+            _token(activation)
+            _integer(generation, positive=True)
+            _hash(candidate)
+            _hash(approval)
+        if (
+            not previous[1] < head[1] <= expected_generation
+            or head[2] != state["active"]
+            or head[3] != previous[2]
+        ):
+            raise ValueError("rollback predecessor differs from serving history")
+        return head, previous
+
+    def rollback(self, api_version, activation_id, environment, *, expected_generation):
+        version(api_version)
+        _integer(expected_generation)
+        with self.store.transaction():
+            history = self._rollback_history(environment, expected_generation)
+            _, (_, _, predecessor, _, approval_key) = history
+            candidate = self.store.get("candidate", predecessor)
+            if digest(candidate["content"]) != candidate["candidate_sha256"]:
+                raise ValueError("rollback bytes changed")
+            program(candidate["content"])
+            approval = self.store.get("approval", approval_key)
+            if digest(pack(approval)) != approval_key:
+                raise ValueError("rollback approval identity changed")
+        return self._begin(
             api_version,
             activation_id,
             predecessor,
             approval,
             expected_generation=expected_generation,
+            rollback_history=history,
         )

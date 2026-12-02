@@ -193,7 +193,14 @@ class BoundBatch:
                 if feedback[0] in e.feedback
                 and c.canonical(e.source.content.decode("utf-8")) == item.input_bytes
                 and e.gold == item.output_bytes
-                and e.output.content == item.output_bytes
+                and (
+                    e.output.content == item.output_bytes
+                    if item.correction is None
+                    else e in lineage["dataset"].examples
+                    and e.output.sha256 == item.correction.original_sha256
+                    and e.output.content != item.output_bytes
+                    and e.rule_id == item.correction.rule_id
+                )
                 and c.digest(
                     c.canonical({"refinery_source_family": e.source.family_id})
                 )

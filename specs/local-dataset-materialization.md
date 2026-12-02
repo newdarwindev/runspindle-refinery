@@ -127,9 +127,20 @@ withdrawal keeps its existing scope. Exporting reviewed corrections is refused
 before the version-one dataset export outbox can capture an intent.
 
 The component qualification creates a local immutable item, captures and reads
-a versioned batch and observes withdrawal. Downstream durable optimizer admission
-still compares materialized bytes with the original artifact. There is no new
-optimizer, remote projection, export or activation path in this change.
+a versioned batch and observes withdrawal. The durable session accepts a changed gold output only for its independently
+reviewed signed correction. It matches the complete expected phase example with
+its exact collected lineage and compares the original target digest and rule,
+alongside the existing input, family and gold byte checks. Ordinary items still
+require exact equality to the original artifact bytes. The session recommits
+neither the original artifact nor a replacement lineage.
+
+The signed durable regression dispatches one local scripted training attempt,
+recovers its stored fixture checkpoint with zero new calls, and denies that
+same recovery after withdrawal. A different target revision, original content,
+source identity or rule with the same corrected bytes is refused before a claim.
+The database observer independently checks the settled output digest and zero
+activation records. This exercises the durable session and its scripted
+transport. The test fixture supplies the checkpoint without running DSPy.
 
 ```sh
 RUNSPINDLE_TETHER_SOURCE=/path/to/pinned/tether python3 -B -m unittest discover -s tests -p test_reviewed_correction_materialization.py

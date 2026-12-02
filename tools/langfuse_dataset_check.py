@@ -22,7 +22,6 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from refinery import dataset_contract as c  # noqa: E402
 from refinery.dataset_export import DatasetProjection, Destination, Export  # noqa: E402
-from refinery.evaluation import Halt  # noqa: E402
 from refinery.langfuse_http import DatasetHTTP, validate_origin  # noqa: E402
 from refinery.storage import Store  # noqa: E402
 from tools.langfuse_ephemeral_check import read_regular  # noqa: E402
@@ -344,8 +343,9 @@ def qualify(config: dict[str, Any]) -> dict[str, Any]:
             fixture.allow = False
             try:
                 reopened.dispatch(projection)
-            except ValueError:
-                pass
+            except ValueError as exc:
+                if str(exc) != "dataset content export denied":
+                    raise
             else:
                 raise ValueError("current grant denial missing")
             fixture.allow = True
@@ -353,8 +353,9 @@ def qualify(config: dict[str, Any]) -> dict[str, Any]:
             fixture.h.h.h.invalidate_target("message_deleted")
             try:
                 reopened.dispatch(projection)
-            except (ValueError, Halt):
-                pass
+            except ValueError as exc:
+                if str(exc) != "current eligible gold required":
+                    raise
             else:
                 raise ValueError("source withdrawal denial missing")
             stage = "registry_withdrawal"

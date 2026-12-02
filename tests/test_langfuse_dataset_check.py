@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from refinery.dataset_export import Destination
+from refinery.dataset_export import Destination, Export
 from refinery.langfuse_projection import Response
 from tools import langfuse_dataset_check as check
 
@@ -348,3 +348,74 @@ class DatasetClientTests(unittest.TestCase):
         self.assertEqual(caught.exception.receipt["error_class"], "ValueError")
         self.assertTrue(caught.exception.receipt["fixture_cleanup_failed"])
         self.assertEqual(caught.exception.receipt["post_entries"], 0)
+
+    def test_nested_cleanup_error_fails_completed_campaign(self) -> None:
+        config = check.configuration(self.path)
+        leaf = importlib.import_module(
+            "test_thumbs_up_collection"
+        ).ReactionCollectionTests
+        setup = leaf.setUp
+        remote = self.remote()
+
+        def add_failing_cleanup(fixture: unittest.TestCase) -> None:
+            setup(fixture)
+            fixture.addCleanup(self.fail, "synthetic nested cleanup failure")
+
+        with (
+            patch.object(leaf, "setUp", add_failing_cleanup),
+            patch.object(check, "DatasetHTTP", return_value=remote),
+            self.assertRaises(check.QualificationFailure) as caught,
+        ):
+            check.qualify(config)
+        self.assertEqual(remote.posts, 1)
+        self.assertEqual(caught.exception.receipt["stage"], "fixture_cleanup")
+
+    def test_partial_nested_setup_runs_cleanup_and_preserves_setup_failure(
+        self,
+    ) -> None:
+        config = check.configuration(self.path)
+        leaf = importlib.import_module(
+            "test_thumbs_up_collection"
+        ).ReactionCollectionTests
+        cleaned: list[str] = []
+
+        def fail_setup(fixture: unittest.TestCase) -> None:
+            fixture.addCleanup(cleaned.append, "released")
+            fixture.addCleanup(self.fail, "synthetic nested cleanup failure")
+            raise OSError("synthetic setup failure")
+
+        with (
+            patch.object(leaf, "setUp", fail_setup),
+            patch.object(check, "DatasetHTTP", return_value=self.remote()),
+            self.assertRaises(check.QualificationFailure) as caught,
+        ):
+            check.qualify(config)
+        self.assertEqual(cleaned, ["released"])
+        self.assertEqual(caught.exception.receipt["stage"], "fixture_setup")
+        self.assertEqual(caught.exception.receipt["error_class"], "OSError")
+        self.assertTrue(caught.exception.receipt["fixture_cleanup_failed"])
+
+    def test_unrelated_export_errors_do_not_prove_denials(self) -> None:
+        config = check.configuration(self.path)
+        dispatch = Export.dispatch
+        for fault_at, stage in enumerate(
+            ("current_grant_denial", "source_withdrawal"), 1
+        ):
+            settled_calls = 0
+
+            def fail_settled_export(export: Any, projection: Any) -> str:
+                nonlocal settled_calls
+                if export.record("readback") and not export.record("revoked"):
+                    settled_calls += 1
+                    if settled_calls == fault_at:
+                        raise ValueError("unrelated export failure")
+                return dispatch(export, projection)
+
+            with self.subTest(stage=stage):
+                with (
+                    patch.object(Export, "dispatch", fail_settled_export),
+                    patch.object(check, "DatasetHTTP", return_value=self.remote()),
+                    self.assertRaises(check.QualificationFailure) as caught,
+                ):
+                    check.qualify(config)
+                self.assertEqual(caught.exception.receipt["stage"], stage)

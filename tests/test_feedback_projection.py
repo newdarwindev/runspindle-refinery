@@ -82,8 +82,8 @@ class ProjectionTests(unittest.TestCase):
         self.h = importlib.import_module(
             "test_thumbs_up_collection"
         ).ReactionCollectionTests()
+        self.addCleanup(lambda: self.assertIs(self.h.doCleanups(), True))
         self.h.setUp()
-        self.addCleanup(self.h.doCleanups)
         self.selected = self.h.select()
         self.snapshot = self.h.collect(self.selected)
         self.authority = dict(

@@ -24,8 +24,8 @@ class MaterializationTests(unittest.TestCase):
         self.h: Any = importlib.import_module(
             "test_feedback_projection"
         ).ProjectionTests()
+        self.addCleanup(lambda: self.assertIs(self.h.doCleanups(), True))
         self.h.setUp()
-        self.addCleanup(self.h.doCleanups)
         use = replace(
             self.h.source.use,
             approve_use=lambda r: r.purpose

@@ -76,9 +76,14 @@ and retain failure evidence, then clean up the entire disposable namespace under
 its approved lifecycle. Any new campaign requires a separately fresh empty
 project/dataset. Ordinary production outbox persistence semantics are unchanged.
 
-Fixture cleanup must explicitly return True before a success receipt is emitted.
+The grant and source withdrawal checks require the pinned export errors for an
+unapproved dataset read and ineligible signed source, respectively. Other
+errors at either step fail qualification.
+
+Each fixture registers its child cleanup before starting child setup and checks
+the child cleanup result. Every level must report success before the client
+emits a success receipt.
 A captured cleanup failure produces a fixed `fixture_cleanup` failure stage. If
 another failure already occurred, its primary stage/class is preserved and a
 `fixture_cleanup_failed` flag is added instead of replacing the original cause.
-The cleanup regressions perform real cleanup first, then report False; they do
-not deliberately leak resources to simulate failure.
+Regression tests cover errors during nested cleanup and partial fixture setup.

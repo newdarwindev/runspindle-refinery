@@ -446,18 +446,16 @@ def qualify(config: dict[str, Any]) -> dict[str, Any]:
     finally:
         # unittest cleanup records failures and may return False without raising.
         # Never let a captured cleanup error turn into a success receipt.
-        active_exception = sys.exc_info()[0] is not None
         try:
             cleaned = fixture.doCleanups() is True
         except Exception:
             cleaned = False
-        if not cleaned:
-            if primary is not None:
-                primary.receipt["fixture_cleanup_failed"] = True
-            elif not active_exception:
-                raise QualificationFailure(
-                    "fixture_cleanup", ValueError("fixture cleanup failed"), http
-                ) from None
+    if not cleaned:
+        if primary is None:
+            raise QualificationFailure(
+                "fixture_cleanup", ValueError("fixture cleanup failed"), http
+            ) from None
+        primary.receipt["fixture_cleanup_failed"] = True
     if primary is not None:
         raise primary from None
     receipt["fixture_cleanup"] = "passed"

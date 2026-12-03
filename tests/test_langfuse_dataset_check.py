@@ -370,6 +370,26 @@ class DatasetClientTests(unittest.TestCase):
         self.assertEqual(remote.posts, 1)
         self.assertEqual(caught.exception.receipt["stage"], "fixture_cleanup")
 
+    def test_cleanup_failure_inside_caller_exception_handler(self) -> None:
+        config = check.configuration(self.path)
+        fixture_type = importlib.import_module("test_dataset_export").DatasetExportTests
+        original = fixture_type.doCleanups
+
+        def fail_cleanup(fixture: Any) -> bool:
+            original(fixture)
+            raise OSError("synthetic cleanup failure")
+
+        try:
+            raise LookupError("unrelated caller exception")
+        except LookupError:
+            with (
+                patch.object(fixture_type, "doCleanups", fail_cleanup),
+                patch.object(check, "DatasetHTTP", return_value=self.remote()),
+                self.assertRaises(check.QualificationFailure) as caught,
+            ):
+                check.qualify(config)
+        self.assertEqual(caught.exception.receipt["stage"], "fixture_cleanup")
+
     def test_partial_nested_setup_runs_cleanup_and_preserves_setup_failure(
         self,
     ) -> None:

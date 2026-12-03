@@ -98,3 +98,50 @@ checks passed. Repo-wide static quality reported the same Linux-only
 7b3fde62dda082970ceba5480409f47aff0163b66c98592709679464fd8d4f74  dependencies/tether-feedback.json
 9cbe1331549216b953f2922f1e8321357ca82bb985e1ea595c87fcee8a8fdc84  requirements-quality.txt
 ```
+
+## Materializing a reviewed signed correction
+
+An optional `ReviewedCorrection` on the retained source identifies the selected
+signed correction event, the original output digest, the independently expected
+corrected digest and the approved gold rule. The local dataset path compares
+these with the authentic Tether event, original target/revision, collected
+feedback and immutable lineage gold. The exact signed correction supplies the
+new item's output bytes. The lineage snapshot keeps the original output bytes.
+Ordinary feedback projection and legacy item creation continue to require
+attributable thumbs-up feedback and the original output.
+
+The external item authority must now grant `materialize_correction` for the
+descriptor, all four review fields and the permission reference. Its job is to
+compare the proposed binding with an independent review. Neither the signed
+label nor the review fields grant permission on their own. Data collection,
+training consent and current use of the exact retained snapshot/target are
+checked through the existing authorities. All subsequent reads require the
+reviewed binding and the separately permitted purpose. The SQLite receipt records
+both digests, selected event, rule and original occurrence. Item identity binds
+the snapshot and review, while cross-split checks use the original occurrence,
+family and input. Withdrawing a corrected item also withdraws the same reviewed
+event for its original occurrence in that dataset. Older stored siblings and a
+later recollection under a different snapshot share this fence. A separately
+reviewed event or a different dataset has its own scope. Ordinary item
+withdrawal keeps its existing scope. Exporting reviewed corrections is refused
+before the version-one dataset export outbox can capture an intent.
+
+The component qualification creates a local immutable item, captures and reads
+a versioned batch and observes withdrawal. The durable session accepts a changed gold output only for its independently
+reviewed signed correction. It matches the complete expected phase example with
+its exact collected lineage and compares the original target digest and rule,
+alongside the existing input, family and gold byte checks. Ordinary items still
+require exact equality to the original artifact bytes. The session recommits
+neither the original artifact nor a replacement lineage.
+
+The signed durable regression dispatches one local scripted training attempt,
+recovers its stored fixture checkpoint with zero new calls, and denies that
+same recovery after withdrawal. A different target revision, original content,
+source identity or rule with the same corrected bytes is refused before a claim.
+The database observer independently checks the settled output digest and zero
+activation records. This exercises the durable session and its scripted
+transport. The test fixture supplies the checkpoint without running DSPy.
+
+```sh
+RUNSPINDLE_TETHER_SOURCE=/path/to/pinned/tether python3 -B -m unittest discover -s tests -p test_reviewed_correction_materialization.py
+```

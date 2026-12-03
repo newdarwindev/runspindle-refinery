@@ -27,6 +27,23 @@ class Observation:
 
 
 @dataclass(frozen=True)
+class ReviewedCorrection:
+    """Independent expected identities. Actual authority comes from the retained event and callbacks."""
+
+    event_sha256: str
+    original_sha256: str
+    corrected_sha256: str
+    rule_id: str
+
+    def __post_init__(self) -> None:
+        for value in (self.event_sha256, self.original_sha256, self.corrected_sha256):
+            contract.sha(value)
+        contract.text(self.rule_id)
+        if self.original_sha256 == self.corrected_sha256:
+            raise ValueError("changed correction required")
+
+
+@dataclass(frozen=True)
 class RetainedSource:
     store: Any
     snapshot: str
@@ -34,7 +51,17 @@ class RetainedSource:
     use: RetainedFeedbackUse
     authorize_projection: Callable[[str, str], dict[str, Any]]
 
+    correction: ReviewedCorrection | None = None
+
     def observe(self, destination: str) -> Observation:
+        return self._observe(destination, None)
+
+    def observe_materialization(self, dataset: str) -> Observation:
+        return self._observe("local-dataset:" + dataset, self.correction)
+
+    def _observe(
+        self, destination: str, correction: ReviewedCorrection | None
+    ) -> Observation:
         contract.text(destination)
         if (
             type(self.selection) is not SelectedFeedback
@@ -75,13 +102,25 @@ class RetainedSource:
         if len(matching) != 1:
             raise ValueError("authenticated original event unavailable")
         event = matching[0]["event"]
-        if (
-            event["judgment"] != "thumbs_up"
-            or event["actor_id"] != feedback.actor_id
-            or event["target"] != row["target"]
-            or feedback.kind != "thumbs_up"
+        if event["actor_id"] != feedback.actor_id or event["target"] != row["target"]:
+            raise ValueError("retained actor or target changed")
+        if correction is None:
+            if event["judgment"] != "thumbs_up" or feedback.kind != "thumbs_up":
+                raise ValueError("attributable thumbs-up required")
+        elif (
+            type(correction) is not ReviewedCorrection
+            or correction.event_sha256 != self.selection.event_sha256
+            or correction.original_sha256 != event["target"]["artifact_sha256"]
+            or correction.rule_id != self.selection.rule_id
+            or correction.rule_id != feedback.rule_id
+            or event["judgment"] != "correction"
+            or feedback.kind != "correction"
+            or type(event["correction"]) is not str
+            or event["correction"].encode() != feedback.correction
+            or contract.digest(event["correction"].encode())
+            != correction.corrected_sha256
         ):
-            raise ValueError("attributable thumbs-up required")
+            raise ValueError("reviewed correction does not match the signed selection")
         key = contract.identity(
             self.selection.namespace,
             self.selection.feedback_id,
@@ -95,7 +134,8 @@ class RetainedSource:
             and example.output.output_id == feedback.output_id
             and example.output.revision == feedback.output_revision
             and example.output.sha256 == feedback.output_sha256
-            and example.gold == example.output.content
+            and example.gold
+            == (example.output.content if correction is None else feedback.correction)
             for example in value["dataset"].examples
         )
         state = "active" if eligible else "quarantined"
@@ -340,17 +380,27 @@ class ProjectionLedger:
         return str(row[0])
 
     def dispatch(self, source: RetainedSource, transport: ProjectionTransport) -> str:
-        if transport.destination != self.destination:
-            raise ValueError("projection transport destination changed")
+        def require_destination() -> None:
+            if transport.destination != self.destination:
+                raise ValueError("projection transport destination changed")
+
+        require_destination()
         value = self.capture(source)
         pid = value["projection_id"]
+
+        def readback() -> dict[str, Any] | None:
+            require_destination()
+            observed = transport.get(pid)
+            require_destination()
+            return observed
+
         if not value["export_allowed"]:
             return "blocked"
         if self.status(pid) == "delivered":
             return "delivered"
         # Reads do not imply authority and never establish that an ambiguous
         # async write did not happen. HTTP failure before first write stays pending.
-        observed = transport.get(pid)
+        observed = readback()
         if observed is not None and observed != value:
             raise ValueError("remote projection conflict")
         if self.capture(source) != value:
@@ -373,8 +423,11 @@ class ProjectionLedger:
             try:
                 if self.capture(source) != value:
                     return "superseded"
+                require_destination()
                 transport.put(dict(value))
-                observed = transport.get(pid)
+                if self.capture(source) != value:
+                    return "superseded"
+                observed = readback()
             except BaseException:
                 self.db.execute(
                     "UPDATE projection_outbox SET state='uncertain' WHERE projection_id=? AND state='attempted'",

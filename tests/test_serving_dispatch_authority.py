@@ -14,8 +14,8 @@ from unittest.mock import patch
 
 from refinery import serving
 from refinery.lineage import digest
-from refinery.serving import Approval, Registry
-from refinery.storage import VERSION, pack
+from refinery.serving import Approval, LocalServing, Registry
+from refinery.storage import VERSION, Store, pack
 
 fixtures = importlib.import_module("test_durable")
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,7 +78,7 @@ finally:
         self.assertEqual(json.loads(result.stdout), [0, 0])
 
     def test_removed_admission_snapshot_guard_detects_invalid_persistence(self) -> None:
-        source = textwrap.dedent(inspect.getsource(Registry.begin))
+        source = textwrap.dedent(inspect.getsource(Registry._begin))
         needle = "or pack(approval) != approval_bytes"
         self.assertEqual(source.count(needle), 1)
         namespace = dict(vars(serving))
@@ -86,7 +86,7 @@ finally:
             compile(source.replace(needle, "or False"), "<admission-mutant>", "exec"),
             namespace,
         )
-        with patch.object(Registry, "begin", namespace["begin"]):
+        with patch.object(Registry, "_begin", namespace["_begin"]):
             result = unittest.TestResult()
             DispatchAuthorityTests(
                 "test_admission_callback_cannot_change_any_approval_binding"
@@ -183,6 +183,68 @@ finally:
         )
         self.assertIsNone(adapter.readback("local"))
 
+    def test_replacement_cannot_overwrite_same_bytes_from_another_activation(
+        self,
+    ) -> None:
+        registry, first, first_approval = self.candidate()
+        original = self.adapter()
+        registry.begin(VERSION, "first", first, first_approval, expected_generation=0)
+        self.assertEqual(registry.load(VERSION, "first", original), "active")
+        _, second, second_approval = self.candidate("two")
+        registry.begin(
+            VERSION, "second", second, second_approval, expected_generation=1
+        )
+
+        # The independent loader has the same program bytes and generation, but
+        # never ran the predecessor activation recorded by this registry.
+        target = LocalServing(self.directory / "detached-serving.sqlite")
+        self.addCleanup(target.close)
+        target.load(
+            "other",
+            "local",
+            1,
+            first_approval.candidate_sha256,
+            self.store.get("candidate", first)["content"],
+            None,
+        )
+        before = tuple(target.db.iterdump())
+        self.assertEqual(registry.load(VERSION, "second", target), "unknown")
+        self.assertEqual(registry.reconcile(VERSION, "second", target), "unknown")
+        self.assertEqual(tuple(target.db.iterdump()), before)
+        self.assertEqual(target.readback("local")["activation_id"], "other")
+        self.assertEqual(
+            registry.state("local"),
+            {
+                "generation": 2,
+                "active": first,
+                "pending": "second",
+            },
+        )
+
+    def test_predecessor_change_during_verification_blocks_dispatch(self) -> None:
+        registry, first, first_approval = self.candidate()
+        adapter = self.adapter()
+        registry.begin(VERSION, "first", first, first_approval, expected_generation=0)
+        self.assertEqual(registry.load(VERSION, "first", adapter), "active")
+        _, second, second_approval = self.candidate("two")
+        registry.begin(
+            VERSION, "second", second, second_approval, expected_generation=1
+        )
+        before = tuple(adapter.db.iterdump())
+
+        def replace_predecessor(approval: Approval) -> str:
+            with self.store.transaction() as db:
+                db.execute(
+                    "UPDATE activations SET identity='other' WHERE identity='first'"
+                )
+            return approval.actor
+
+        registry.verify_approval = replace_predecessor
+        with self.assertRaisesRegex(ValueError, "binding changed during approval"):
+            registry.load(VERSION, "second", adapter)
+        self.assertEqual(tuple(adapter.db.iterdump()), before)
+        self.assertEqual(registry._intent("second")[-1], "intent")
+
     def test_checkpoint_revocation_keeps_unknown_without_retry(self) -> None:
         registry, _, _, adapter = self.pending()
 
@@ -215,6 +277,85 @@ finally:
         self.assertEqual(
             adapter.db.execute("SELECT count(*) FROM calls").fetchone()[0], 0
         )
+
+    def _dispatch_context_substitution(self, field: str, *, call: int = 1) -> None:
+        registry, _, _, adapter = self.pending()
+        checks = 0
+        with Store(self.path) as replacement:
+            before = tuple(self.store.db.iterdump())
+
+            def replace_context(approval: Approval) -> str:
+                nonlocal checks
+                checks += 1
+                if checks == call:
+                    if field == "store":
+                        registry.store = replacement
+                    else:
+                        registry.verify_approval = lambda approval: approval.actor
+                return approval.actor
+
+            registry.verify_approval = replace_context
+            try:
+                with self.assertRaisesRegex(ValueError, "approval denied"):
+                    registry.load(VERSION, "activation", adapter)
+            finally:
+                registry.store = self.store
+                self.assertEqual(
+                    adapter.db.execute("SELECT count(*) FROM calls").fetchone(), (0,)
+                )
+            if call == 1:
+                self.assertEqual(tuple(replacement.db.iterdump()), before)
+                self.assertEqual(tuple(self.store.db.iterdump()), before)
+            else:
+                self.assertEqual(
+                    replacement.db.execute(
+                        "SELECT state FROM activations WHERE identity='activation'"
+                    ).fetchone(),
+                    ("unknown",),
+                )
+                self.assertEqual(registry.state("local")["pending"], "activation")
+            self.assertEqual(checks, call)
+            self.assertIsNone(adapter.readback("local"))
+
+    def test_dispatch_rejects_store_substitution_by_verifier(self) -> None:
+        self._dispatch_context_substitution("store")
+
+    def test_dispatch_rejects_verifier_substitution_by_verifier(self) -> None:
+        self._dispatch_context_substitution("verify_approval")
+
+    def test_claimed_dispatch_rejects_context_change_in_second_verification(
+        self,
+    ) -> None:
+        self._dispatch_context_substitution("verify_approval", call=2)
+
+    def test_checkpoint_store_substitution_retains_unknown_without_dispatch(
+        self,
+    ) -> None:
+        registry, _, _, adapter = self.pending()
+        with Store(self.path) as replacement:
+
+            def replace_store(point: str) -> None:
+                if point == "before_candidate_load":
+                    registry.store = replacement
+
+            try:
+                with self.assertRaisesRegex(ValueError, "approval denied"):
+                    registry.load(
+                        VERSION, "activation", adapter, checkpoint=replace_store
+                    )
+            finally:
+                registry.store = self.store
+                self.assertEqual(
+                    adapter.db.execute("SELECT count(*) FROM calls").fetchone(), (0,)
+                )
+            self.assertEqual(
+                replacement.db.execute(
+                    "SELECT state FROM activations WHERE identity='activation'"
+                ).fetchone(),
+                ("unknown",),
+            )
+        self.assertEqual(registry.load(VERSION, "activation", adapter), "unknown")
+        self.assertIsNone(adapter.readback("local"))
 
     def test_approval_pointer_substitution_fails_closed(self) -> None:
         registry, _, approval, adapter = self.pending()

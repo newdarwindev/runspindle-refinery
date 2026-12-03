@@ -1200,6 +1200,56 @@ class Session:
         """Project exact retained GEPA attempt usage without starting evaluation."""
         return self._read_measurement(include_cohort=include_cohort)[0]
 
+    def bootstrap_materialized_receipts(self) -> dict[str, Any]:
+        """Read the exact settled Bootstrap calls for a signed single-correction cohort."""
+        if Session.evaluated_kind(self) != "dspy_evaluated":
+            raise ValueError("durable Bootstrap session required")
+        with self.store.transaction() as tx:
+            verified = self._read_evaluated(tx, include_materialized=True)
+            if verified is None or verified[0]["status"] != "evaluated":
+                raise ValueError("completed Bootstrap evaluation required")
+            report, report_sha, evaluation = verified
+            if evaluation is None:
+                raise ValueError("authorized materialized evaluation batch required")
+            train, heldout = validate_dataset(self.dataset, self.split)
+            train_manifest, train_cases = self._retained_training_cases(train)
+            eval_manifest, eval_cases = evaluation
+            compiled, _ = self.compiled()
+            rows = []
+            items = dict((*train_cases, *eval_cases))
+            gold = {
+                (e.output.output_id, e.output.revision): digest(e.gold)
+                for e in train + heldout
+            }
+            for attempt in compiled.attempts + report["attempts"]:
+                req = attempt.request
+                key = req.output_id, req.output_revision
+                case = gepa_measurements.case_digest(*key)
+                rows.append(
+                    {
+                        "stage": req.stage,
+                        "case": case,
+                        "item_id": items[case],
+                        "artifact_sha256": req.artifact_sha256,
+                        "answer_sha256": attempt.content_sha256,
+                        "gold_sha256": gold[key],
+                        "tokens": attempt.tokens,
+                        "cost_microunits": attempt.cost_microunits,
+                        "latency_ms": attempt.latency_ms,
+                    }
+                )
+            return {
+                "version": "runspindle.bootstrap-materialized-receipts.v1",
+                "evidence_class": "offline_scripted_provider",
+                "configuration_sha256": self.config,
+                "split_sha256": self.split.sha256,
+                "candidate_sha256": compiled.candidate_sha256,
+                "report_sha256": report_sha,
+                "training_manifest_sha256": train_manifest,
+                "heldout_manifest_sha256": eval_manifest,
+                "attempts": rows,
+            }
+
     def measured_materialized_heldout(
         self, *, include_cohort: bool = False
     ) -> dict[str, Any]:

@@ -103,3 +103,15 @@ to that wrapper, not these direct process-local functions. Its actual framework
 execution/restart qualification is recorded in the linked native receipt. Held-out reports now retain
 per-example prediction digests, and parsed answer bytes must match the final raw
 completion receipt; adapter transformations or whitespace changes fail closed.
+
+### Signed cohort readback
+
+After a single-correction Bootstrap session completes with both materialized
+phases, `Session.bootstrap_materialized_receipts()` reads the verified retained
+report in a transaction. It returns the phase manifest digests, selected item
+IDs, case identities, answer and gold digests, artifact bindings and scripted
+usage for every settled call in order. An evaluator can check its own match and
+refusal thresholds against these rows. Readback rechecks current held-out use
+and preserves the training seal. The method can also read component-test
+receipts. A claim of framework execution requires a separately observed call to
+`Session.compile()` and `Session.evaluate()` with the pinned offline DSPy runtime.

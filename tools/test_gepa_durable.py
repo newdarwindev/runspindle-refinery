@@ -32,53 +32,13 @@ from tools.test_gepa_reflection import (  # noqa: E402
     require,
     validate,
 )
+from tools.test_gepa_reflection import identity as identity  # noqa: E402
+from tools.test_gepa_reflection import persisted as persisted  # noqa: E402
 from tools.test_gepa_reflection import (  # noqa: E402
     source_hashes as base_sources,
 )
 
 CHILD_SECONDS = 50  # Two sequential children, within unchanged 120s container cap.
-
-
-def persisted(store: Any) -> str:
-    from refinery.lineage import digest
-    from refinery.storage import pack
-
-    # Logical exact stored bytes, not physical SQLite/WAL layout.
-    tables = {}
-    for table in (
-        "objects",
-        "families",
-        "budgets",
-        "experiments",
-        "attempts",
-        "environments",
-        "activations",
-    ):
-        tables[table] = tuple(
-            store.db.execute("SELECT * FROM " + table + " ORDER BY 1,2").fetchall()
-        )
-    return digest(pack(tables))
-
-
-def identity(session: Any, result: Any) -> dict[str, Any]:
-    from refinery.lineage import digest
-    from refinery.storage import pack
-
-    witnesses = session.store.db.execute(
-        "SELECT identity,digest,payload FROM objects WHERE kind='gepa_request_witness' ORDER BY identity"
-    ).fetchall()
-    require(len(witnesses) == 5, "durable witness count")
-    return {
-        "snapshot": session.snapshot_sha256,
-        "configuration": session.config,
-        "binding": session.binding_sha256,
-        "candidate": result.candidate_sha256,
-        "result": digest(pack(result)),
-        "attempts": digest(pack(result.attempts)),
-        "witnesses": digest(pack(tuple(witnesses))),
-        "usage": dict(result.usage),
-        "clock_ms": session.clock(),
-    }
 
 
 def compile_child(path: Path, forbidden: list[str]) -> dict[str, Any]:

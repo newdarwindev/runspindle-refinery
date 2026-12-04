@@ -362,6 +362,74 @@ class MaterializedDurableTests(unittest.TestCase):
         self.assertEqual(len(session.provider.calls), 1)
         self.assertEqual(other.provider.calls, [])
 
+    def test_bootstrap_receipts_retain_each_item_answer_and_phase_usage(self) -> None:
+        from refinery.lineage import digest
+        from refinery.optimization import validate_dataset
+
+        train_batch, heldout_batch = self.mixed_batches()
+        store, snapshot = self.source.store, self.source.snapshot
+        train, heldout = validate_dataset(*store.lineage(snapshot))
+        script = tuple(
+            ev.Completion(example.gold, i, 2 * i, True, i)
+            for i, example in enumerate(train + heldout + heldout, 1)
+        )
+
+        def reopen() -> Session:
+            return Session(
+                store,
+                VERSION,
+                "paired",
+                snapshot,
+                provider=ev.ScriptedProvider(script, clock=ev.VirtualClock()),
+                limits=ev.Limits(10, 100, 100, 100),
+                per_call=ev.Reservation(10, 10),
+                budget_id="paired-budget",
+                retained_use=self.source.use,
+                materialized_batches=(train_batch, heldout_batch),
+            )
+
+        owner = reopen()
+        fixture = importlib.import_module("test_durable_dspy")
+        compiled = fixture.compile_fixture(owner)
+        fixture.evaluate_fixture(owner)
+        fresh = reopen()
+        receipt = fresh.bootstrap_materialized_receipts()
+        self.assertEqual(receipt["candidate_sha256"], compiled.candidate_sha256)
+        self.assertEqual(
+            receipt["training_manifest_sha256"], digest(train_batch.manifest)
+        )
+        self.assertEqual(
+            receipt["heldout_manifest_sha256"], digest(heldout_batch.manifest)
+        )
+        rows = receipt["attempts"]
+        self.assertEqual(
+            [r["stage"] for r in rows], ["optimization", "baseline", "candidate"]
+        )
+        for i, (row, batch, example) in enumerate(
+            zip(
+                rows,
+                (train_batch, heldout_batch, heldout_batch),
+                train + heldout + heldout,
+                strict=True,
+            ),
+            1,
+        ):
+            self.assertEqual(row["item_id"], batch.selections[0].item_id)
+            self.assertEqual(row["answer_sha256"], digest(example.gold))
+            self.assertEqual(row["gold_sha256"], digest(example.gold))
+            self.assertEqual(
+                (row["tokens"], row["cost_microunits"], row["latency_ms"]),
+                (i, 2 * i, i),
+            )
+        heldout_batch.registry.withdraw(
+            heldout_batch.selections[0].item_id,
+            approve=heldout_batch.approve,
+            permission_ref=heldout_batch.permission_ref,
+        )
+        with self.assertRaises((ValueError, ev.Halt)):
+            fresh.bootstrap_materialized_receipts()
+        self.assertEqual(fresh.provider.calls, [])
+
     def test_swapped_or_extra_phase_examples_are_denied(self) -> None:
         import json
 

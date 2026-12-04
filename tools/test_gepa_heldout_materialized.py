@@ -25,16 +25,16 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 from tools.test_gepa_reflection import (  # noqa: E402
     INSTRUCTION,
     BoundedLog,
-    identity,
     inspect_compile_result,
     observe_compile,
     observe_completion,
     observe_optimizer_exceptions,
     observe_worker_wrapper,
-    persisted,
     require,
     validate,
 )
+from tools.test_gepa_reflection import identity as identity  # noqa: E402
+from tools.test_gepa_reflection import persisted as persisted  # noqa: E402
 
 CHILD_SECONDS = 30  # Three sequential children within the unchanged 120s outer cap.
 REFERENCE = "explicit-test-grant"

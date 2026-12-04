@@ -78,8 +78,8 @@ class DatasetExportTests(unittest.TestCase):
         self.h: Any = importlib.import_module(
             "test_dataset_materialization"
         ).MaterializationTests()
+        self.addCleanup(lambda: self.assertIs(self.h.doCleanups(), True))
         self.h.setUp()
-        self.addCleanup(self.h.doCleanups)
         prior = self.h.source.use.approve_use
         use = replace(
             self.h.source.use,

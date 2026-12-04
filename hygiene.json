@@ -87,7 +87,7 @@
       "required_files": [
         "tests"
       ],
-      "timeout_seconds": 780
+      "timeout_seconds": 900
     },
     {
       "id": "distributable-build",

@@ -77,12 +77,9 @@
       "id": "python-tests",
       "command": [
         "python3",
-        "-m",
-        "unittest",
-        "discover",
-        "-s",
-        "tests",
-        "-v"
+        "tools/parallel_unittest.py",
+        "--workers",
+        "2"
       ],
       "required_files": [
         "tests"

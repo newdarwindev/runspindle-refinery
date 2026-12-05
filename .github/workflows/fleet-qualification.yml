@@ -15,5 +15,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Checkout pinned Tether feedback source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: newdarwindev/runspindle-tether
+          ref: 670989839a0fccbcf2014d01609778ae6e4df424
+          path: .feedback-deps/tether
+          persist-credentials: false
       - name: Run implemented validation
+        env:
+          RUNSPINDLE_TETHER_SOURCE: ${{ github.workspace }}/.feedback-deps/tether
         run: python3 tools/validate.py

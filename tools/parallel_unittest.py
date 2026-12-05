@@ -105,6 +105,7 @@ def main() -> int:
     skipped = sum(count for _, _, count, _ in results)
     if failures or total != len(ids):
         for module, error in failures:
+            print(f"FAILED_MODULE={module}", file=sys.stderr)
             print(f"{module}: {error}", file=sys.stderr)
         print(f"FAILED: {total}/{len(ids)} discovered tests completed", file=sys.stderr)
         return 1

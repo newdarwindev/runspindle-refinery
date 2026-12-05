@@ -187,6 +187,7 @@ UNITTEST_ID = re.compile(
     r"(test_[a-zA-Z0-9_]{1,75})\.([a-zA-Z_][a-zA-Z0-9_]{0,79})"
     r"\.(test_[a-zA-Z0-9_]{1,75})"
 )
+FAILED_MODULE = re.compile(r"(?m)^FAILED_MODULE=(test_[a-zA-Z0-9_]{1,75})$")
 
 
 def committed_unittest_cases(root: Path, cases: list[str]) -> list[str]:
@@ -524,6 +525,9 @@ def run_entry(root: Path, entry: dict[str, Any]) -> dict[str, Any]:
                 observed = committed_unittest_cases(root, cases)
                 if observed:
                     receipt["reported_unittest_cases"] = observed
+                modules = list(dict.fromkeys(FAILED_MODULE.findall(output)))[:8]
+                if modules:
+                    receipt["reported_failed_modules"] = modules
             counts = re.findall(r"(?m)^Ran (\d+) tests? in [0-9.]+s$", output)
             summaries = re.findall(r"(?m)^(?:OK|FAILED)(?: \(([^\n]*)\))?$", output)
             if counts and summaries:
@@ -885,6 +889,23 @@ def failure_summary(result: dict[str, Any], root: Path | None = None) -> list[st
             observed = committed_unittest_cases(root, cases)
             if observed:
                 fields.append("reported_tests=" + ",".join(observed) + " (unverified)")
+        modules = entry.get("reported_failed_modules")
+        if root is not None and isinstance(modules, list):
+            verified_modules = []
+            for module in modules[:8]:
+                if not isinstance(module, str) or not FAILED_MODULE.fullmatch(
+                    "FAILED_MODULE=" + module
+                ):
+                    continue
+                try:
+                    git(root, "cat-file", "-e", f"HEAD:tests/{module}.py")
+                except (OSError, subprocess.SubprocessError):
+                    continue
+                verified_modules.append(module)
+            if verified_modules:
+                fields.append(
+                    "reported_modules=" + ",".join(verified_modules) + " (unverified)"
+                )
         lines.append("hygiene failure: " + " ".join(fields))
     return lines[:32]
 
@@ -916,7 +937,7 @@ def main() -> int:
         }
     write_reports(output, result)
     print("hygiene: " + result["status"] + " (sanitized reports written)")
-    for line in failure_summary(result):
+    for line in failure_summary(result, root):
         print(line)
     return int(result["status"] == "failed")
 

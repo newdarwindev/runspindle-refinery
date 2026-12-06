@@ -83,8 +83,12 @@ for path in (root / ".github/workflows").glob("*.yml"):
         and hashlib.sha256(path.read_bytes()).hexdigest()
         == "cea8c163612c55d151c41cf932de8f4ca03776601cf865f0d09d28ce516a9663"
     )
+    direct_strix_lane = (
+        path.name == "refinery-ci.yml"
+        and hashlib.sha256(path.read_bytes()).hexdigest() == "6ccee62c204e278d9294aa00762523513a0d53fb44bca96835f23834b4bb7da7"
+    )
     assert lanes and (
-        direct_validation or all(lane in allowed_lanes for lane in lanes)
+        direct_validation or direct_strix_lane or all(lane in allowed_lanes for lane in lanes)
     ), path
     assert "pull_request_target:" not in text and "pull_request:" not in text, path
     assert "persist-credentials: false" in text, path

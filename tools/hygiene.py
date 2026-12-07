@@ -454,6 +454,27 @@ def collect_process(
     return result, bytes(tail).decode("utf-8", errors="replace")
 
 
+SUITE_MODULE_LINE = re.compile(
+    r"^([a-zA-Z0-9_]{1,80}): [0-9]{1,7}/[0-9]{1,7} tests "
+    r"wall_s=([0-9]{1,5}\.[0-9]{3})$",
+    re.MULTILINE,
+)
+
+
+def suite_module_timings(root: Path, output: str) -> dict[str, float]:
+    """Keep a small timing-only summary, never general subprocess output."""
+    timings: dict[str, float] = {}
+    for name, duration in SUITE_MODULE_LINE.findall(output):
+        wall = float(duration)
+        if (
+            name.startswith("test_")
+            and (root / "tests" / f"{name}.py").is_file()
+            and wall <= 86400
+        ):
+            timings[name] = wall
+    return dict(sorted(timings.items(), key=lambda x: (-x[1], x[0]))[:10])
+
+
 def run_entry(root: Path, entry: dict[str, Any]) -> dict[str, Any]:
     receipt: dict[str, Any] = {"id": entry["id"]}
     if "not_applicable" in entry:
@@ -537,6 +558,12 @@ def run_entry(root: Path, entry: dict[str, Any]) -> dict[str, Any]:
                 receipt["test_summary"] = "unittest_trailing_summary"
             else:
                 receipt["test_summary"] = "unavailable"
+        if (
+            entry["id"] == "python-tests"
+            and entry["command"][1:2] == ["tools/parallel_unittest.py"]
+            and receipt["status"] == "passed"
+        ):
+            receipt["suite_module_timings"] = suite_module_timings(root, output)
         if Path(entry["command"][0]).name in ("node", "npm"):
             counts = re.findall(r"(?m)^(?:ℹ|#) tests (\d+)\r?$", output)
             node_skipped = re.findall(r"(?m)^(?:ℹ|#) skipped (\d+)\r?$", output)

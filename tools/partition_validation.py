@@ -393,6 +393,18 @@ def component_timings(checks: list[dict[str, Any]]) -> Iterator[str]:
         ):
             continue
         yield f"component_timing check={identity} wall_s={wall:.3f} child_cpu_s={cpu:.3f}"
+        modules = check.get("suite_module_timings")
+        if identity != "python-tests" or not isinstance(modules, dict):
+            continue
+        for module, seconds in list(modules.items())[:10]:
+            if (
+                isinstance(module, str)
+                and re.fullmatch(r"test_[a-zA-Z0-9_]{0,75}", module)
+                and (type(seconds) is int or type(seconds) is float)
+                and 0 <= seconds <= 86400
+                and math.isfinite(seconds)
+            ):
+                yield f"component_test_timing module={module} wall_s={seconds:.3f}"
 
 
 def main() -> int:

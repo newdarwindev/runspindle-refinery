@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tools import hygiene, partition_validation
 from tools import parallel_unittest as runner
 
 
@@ -52,6 +53,25 @@ class ParallelUnittestTimingTests(unittest.TestCase):
                 if succeeds:
                     self.assertIn("Ran 1 tests", result.stdout)
                     self.assertEqual(result.stderr, "")
+                    fake = (
+                        "test_refinery_timing_fixture/CANARY: 1/1 tests wall_s=1.000\n"
+                        "test_nonexistent: 1/1 tests wall_s=5.000\n"
+                    )
+                    modules = hygiene.suite_module_timings(root, result.stdout + fake)
+                    self.assertEqual(set(modules), {"test_refinery_timing_fixture"})
+                    check = {
+                        "id": "python-tests",
+                        "wall_seconds": 1.0,
+                        "child_cpu_seconds": 0.5,
+                        "suite_module_timings": {**modules, "test_bad/CANARY": 2.0},
+                    }
+                    timing = list(partition_validation.component_timings([check]))
+                    self.assertEqual(len(timing), 2)
+                    self.assertRegex(
+                        timing[1],
+                        r"component_test_timing module=test_refinery_timing_fixture"
+                        r" wall_s=\d+\.\d{3}",
+                    )
                 else:
                     self.assertIn(
                         "FAILED: 0/1 discovered tests completed", result.stderr

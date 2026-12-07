@@ -77,6 +77,12 @@ The implemented outcome is attributable continuity, not rewritten history or inh
 
 These materials explain the product thesis: useful work should leave a checkable record. Their conceptual scenes do not supersede this repository's implementation evidence or acceptance gates.
 
+### Historical Workflow Refinery walkthrough
+
+[Watch or download the walkthrough (WebM)](docs/media/workflow-walkthrough.webm). This is a **historical synthetic UI prototype**, not a recording of the current implementation or live optimization. It shows a scripted promotion and rollback flow with synthetic workflow data.
+
+Source: [original GitHub Actions capture](https://github.com/newdarwindev/dots-workflow-refinery-demo/actions/runs/41232484837/artifacts/13054067719) at revision `ecd6c3eda92d442b983d5c6d1d40435442f8a49a`. The archived artifact's `workflow-walkthrough.webm` member is reproduced without edits.
+
 ## DEVELOPMENT AND ACCEPTANCE
 
 This repository is one boundary of [Runspindle](https://github.com/newdarwindev/runspindle). Repository boundaries do not require one microservice each.

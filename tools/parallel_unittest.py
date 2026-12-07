@@ -63,6 +63,12 @@ def run_module(module: str, expected: int) -> tuple[str, int, int, str]:
     return module, count, int(skipped.group(1)) if skipped else 0, ""
 
 
+def timed_module(module: str, count: int) -> tuple[tuple[str, int, int, str], float]:
+    started = time.monotonic()
+    result = run_module(module, count)
+    return result, time.monotonic() - started
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--workers", type=int, default=2)
@@ -92,13 +98,16 @@ def main() -> int:
     results: list[tuple[str, int, int, str]] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor:
         futures = {
-            executor.submit(run_module, module, count): module
+            executor.submit(timed_module, module, count): module
             for module, count in modules.items()
         }
         for future in concurrent.futures.as_completed(futures):
-            module, count, skipped, error = future.result()
+            (module, count, skipped, error), wall = future.result()
             results.append((module, count, skipped, error))
-            print(f"{module}: {count}/{modules[module]} tests", flush=True)
+            print(
+                f"{module}: {count}/{modules[module]} tests wall_s={wall:.3f}",
+                flush=True,
+            )
 
     failures = [(module, error) for module, _, _, error in results if error]
     total = sum(count for _, count, _, _ in results)

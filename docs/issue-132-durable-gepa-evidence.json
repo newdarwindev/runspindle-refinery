@@ -1,0 +1,24 @@
+{
+  "schema": "runspindle.issue-132-evidence.v1",
+  "source_commit": "d3799c2e1830bac08144d192a2cc00ef47ace6d2",
+  "evidence_class": "component_tests_and_native_lane_prerequisite_inspection",
+  "component_suite": {
+    "command": "RUNSPINDLE_TETHER_SOURCE=/home/standard/Projects/runspindle-tether-pin-1e8d2091 python3 -m unittest discover -s tests -p 'test_gepa_heldout*.py' -v",
+    "status": "passed",
+    "tests": 36,
+    "duration_seconds": 107.333,
+    "tether_commit": "1e8d2091c55dfad47fdc64ec2e73fcd946da9921"
+  },
+  "native_actual_framework_lane": {
+    "status": "blocked_not_run",
+    "required_platform": "linux/arm64",
+    "required_python": "3.13.13",
+    "required_python_image": "python@sha256:2d99ba6dc6a89d9a85e278d418f6cfbbf27a389482b69706019392dd22c4285f",
+    "exact_image_present": false,
+    "prepared_dependency_closure_present": false,
+    "live_provider": "not_run",
+    "reason": "Required exact image and prepared dependency closure are absent; runner rejects fallback images and mismatched prepared bytes."
+  },
+  "live_provider": "not_run",
+  "quality_claim": "none"
+}

@@ -120,3 +120,21 @@ execution is implied.
 ## Durable offline candidate
 
 See [exact durable test evidence](durable-offline-tests.json) and [mapping](../specs/durable-offline.md). Earlier process-local statements describe the retained original lane; the new SQLite and pinned local DSPy lanes are separate. Production/provider/Tether trust and live acceptance remain unqualified.
+
+## SRC-012 follow-up evidence (#2)
+
+The historical helper remains an inert reference under
+[the reference manifest](reference/manifest.json).
+
+The [minimum held-out policy](../specs/minimum-heldout-policy.md)
+restores the minimum evaluation sample requirement, covered by
+`tests/test_sample_policy.py`. The [DSPy Bootstrap specification](../specs/dspy-bootstrap-optimizer.md)
+and `tests/test_materialized_durable.py` cover bounded optimization
+and durable evaluation with synthetic inputs. The
+[rollback rehearsal](synthetic-candidate-rollback-rehearsal.md)
+exercises candidate and predecessor checks with scripted observations.
+
+Issue #2 remains open. Complete source-function accounting, dependency
+and rights review, live serving and independently observed production
+rollback remain unverified. These component results establish no
+promotion authority or native GEPA qualification.

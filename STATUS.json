@@ -11,6 +11,10 @@
   "lineage_tests": "passed",
   "live_acceptance": "not_run",
   "offline_evaluation": "locally_tested_sqlite_scripted_and_pinned_DSPy",
+  "issue_132_durable_gepa_dispatch": {
+    "evidence": "docs/issue-132-durable-gepa-evidence.json",
+    "status": "heldout_component_suite_passed_exact_native_framework_image_and_prepared_closure_unavailable"
+  },
   "offline_finish": {
     "evidence": "docs/offline-finish-tests.json",
     "independent_review": "user_waived_no_review_performed",

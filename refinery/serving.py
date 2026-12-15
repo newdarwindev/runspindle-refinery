@@ -885,6 +885,14 @@ class Registry:
             raise ValueError("only the dispatching load may report a rejection")
         return self._reconcile(api_version, activation_id, adapter, rejected=False)
 
+    def reconcile_local_prediction(
+        self, api_version: str, activation_id: str, adapter: LocalServing
+    ) -> str:
+        """Recover an unknown local load using one deterministic synthetic probe."""
+        return self._reconcile(
+            api_version, activation_id, adapter, rejected=False, local_probe=True
+        )
+
     def _reconcile(
         self,
         api_version: str,
@@ -892,9 +900,12 @@ class Registry:
         adapter: ServingAdapter,
         *,
         rejected: bool,
+        local_probe: bool = False,
     ) -> str:
         cast(Callable[[str], None], version)(api_version)
         environment, generation, key, predecessor, state = self._intent(activation_id)
+        if local_probe and (type(adapter) is not LocalServing or state != "unknown"):
+            raise ValueError("local prediction recovery requires an unknown local load")
         if state in {"active", "failed"}:
             return cast(str, state)
         if state not in {"intent", "unknown"}:
@@ -915,7 +926,7 @@ class Registry:
         candidate_bytes = pack(candidate)
         if digest(candidate_bytes) != key:
             raise ValueError("candidate identity changed")
-        program(candidate["content"])
+        approved = program(candidate["content"])
         expected = {
             "activation_id": activation_id,
             "generation": generation,
@@ -942,6 +953,25 @@ class Registry:
         )
         try:
             observed = adapter.readback(environment)
+            if local_probe and _readback_matches(observed, expected):
+                # LocalServing replacements strictly increase generation. Bracket
+                # the prediction with exact identities from the loader database.
+                responses = approved["responses"]
+                probe = min(responses)
+                receipt = cast(LocalServing, adapter).predict(environment, probe)
+                after = adapter.readback(environment)
+                if not (
+                    _readback_matches(after, expected)
+                    and digest(candidate["content"]) == expected["candidate_sha256"]
+                    and type(receipt) is dict
+                    and all(type(k) is str for k in receipt)
+                    and set(receipt) == {"output", "candidate_sha256"}
+                    and type(receipt["output"]) is str
+                    and receipt["output"] == responses[probe]
+                    and type(receipt["candidate_sha256"]) is str
+                    and receipt["candidate_sha256"] == expected["candidate_sha256"]
+                ):
+                    observed = "unavailable"
         except Exception:
             observed = "unavailable"
         prior_observed = (

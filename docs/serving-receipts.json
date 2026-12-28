@@ -1,0 +1,289 @@
+{
+  "F14": {
+    "class": "readiness",
+    "finding": "One live quality comparison is deferred. Both downstream tickets would reference this receipt.",
+    "gates": [
+      "quality",
+      "safety",
+      "accounting"
+    ],
+    "sha256": "8e9150ccd340ab24b8eb430bf084dc35f298cf2f98876aad47169ffed648a98c",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/issues/9"
+  },
+  "F15": {
+    "class": "readiness",
+    "finding": "Actual loaded-candidate and rollback inference on a disposable target remain deferred.",
+    "gates": [
+      "serving",
+      "preservation",
+      "rollback",
+      "owner_serving",
+      "owner_rollback"
+    ],
+    "sha256": "44c4440357eb641ea2fb50de10bc8ad7bcad00c7a41c4d89ca901c2c1dbf188a",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/issues/10"
+  },
+  "H11": {
+    "class": "readiness",
+    "finding": "Reuse F14 and F15 once. Actual joint attribution, rollback and owner acceptance remain deferred.",
+    "gates": [
+      "composition",
+      "serving",
+      "rollback",
+      "owner_serving",
+      "owner_rollback"
+    ],
+    "sha256": "55d12f0b0b4910724ce6ab6132650be300a22bc4f0569a329ba49eaea8927a91",
+    "source": "https://github.com/newdarwindev/runspindle/issues/25"
+  },
+  "H11_pins": {
+    "class": "source",
+    "finding": "Composition pins Core 18b5d65 and Refinery d86a720. The newer Core approval code and this branch are outside that lock.",
+    "gates": [
+      "composition"
+    ],
+    "sha256": "c42564215bfa5a8eab659c01196a3727e30787355dadd593f3f9a3b6f69ea1b0",
+    "source": "https://github.com/newdarwindev/runspindle/blob/f0a16b9c2159766153fedbb7305d6279bdee6e99/composition.lock.json"
+  },
+  "H11_receipt": {
+    "class": "component",
+    "finding": "Pinned Refinery-only rehearsal. Forged and stale requests caused zero loads.",
+    "gates": [
+      "composition",
+      "approval",
+      "recovery",
+      "serving",
+      "preservation",
+      "rollback"
+    ],
+    "sha256": "93422a964be65b0bfe5faae86eed7d5bf6b6d5fbe748da6ce719e3be492f339c",
+    "source": "https://github.com/newdarwindev/runspindle/blob/f0a16b9c2159766153fedbb7305d6279bdee6e99/docs/H11-serving-hero-evidence.json"
+  },
+  "H11_replay": {
+    "class": "component",
+    "finding": "Pinned replay caught false acknowledgement and restored the original attributed output.",
+    "gates": [
+      "composition",
+      "approval",
+      "recovery",
+      "serving",
+      "preservation",
+      "rollback"
+    ],
+    "sha256": "45fab56f19809ddc000cb13c0675cc99145775b3e0e5f045a5000130b929e7a8",
+    "source": "https://github.com/newdarwindev/runspindle/blob/f0a16b9c2159766153fedbb7305d6279bdee6e99/docs/H11-serving-hero-run-20261208.json"
+  },
+  "adapter": {
+    "class": "readiness",
+    "finding": "Follow-up to the closed offline scope. Independent approvals, loaded output and restart evidence are outstanding.",
+    "gates": [
+      "approval",
+      "recovery",
+      "preservation",
+      "rollback"
+    ],
+    "sha256": "d3a3021920dee7067280ec061abaca6b6cfbc6be40488a843debac85d04280e7",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/issues/134"
+  },
+  "claimed": {
+    "class": "component",
+    "finding": "Only claimed operations can settle. Caller rejection cannot release a reservation.",
+    "gates": [
+      "recovery",
+      "preservation"
+    ],
+    "sha256": "bebc8eb2b5d7e2e4fa8e4de7a6c3908a88729e71f92742d8b2fc074c7ab2ad74",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/6205944e44b22a0c129758f86e867b1725a0e7d3/docs/serving-claimed-reconciliation-evidence.json"
+  },
+  "core": {
+    "class": "source",
+    "finding": "Opt-in signed candidate approval at Core 735ed8f. An approval head does not attest to loaded state.",
+    "gates": [
+      "approval",
+      "composition",
+      "accounting"
+    ],
+    "sha256": "e0761fa2900dc46e59b699139cbc23224226cc9c55b3ad085dc02553269f1daf",
+    "source": "https://github.com/newdarwindev/runspindle-core/blob/735ed8fde33f2a336bf6646c4bab01c88c4cd39b/docs/CANDIDATE_APPROVAL.md"
+  },
+  "dispatch": {
+    "class": "component",
+    "finding": "Fresh checks at admission and dispatch used an injected authority.",
+    "gates": [
+      "approval",
+      "recovery"
+    ],
+    "sha256": "c58c4e72c90d768fd711a44df440a8da3f6769120042c6a53caf6609df7728a3",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/3741aa0ff4ad77aacba7aa1f385cf5e01ba84b12/docs/serving-dispatch-authority-evidence.json"
+  },
+  "dspy": {
+    "class": "isolated_framework",
+    "finding": "Real offline optimizer and restart, synthetic completions and no live provider.",
+    "gates": [
+      "quality"
+    ],
+    "sha256": "3f1826613281446aea248424eb8249f0859fe9bebf0fd7bd7fe446d57a8df217",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/5246ab0f7d6d47b474446d45a7b602fd281e4765/docs/dspy-native-qualification-20261118.json"
+  },
+  "durable": {
+    "class": "component",
+    "finding": "Seventy tests and a separate local DSPy compatibility check with synthetic completions. No monetary measurement.",
+    "gates": [
+      "quality",
+      "approval",
+      "recovery",
+      "preservation",
+      "rollback"
+    ],
+    "sha256": "14ef610086fc505e975c99f0f8c3478f17f6372f56d25f99e745c4f7b54e2481",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/14d0c985fb30ef353df9b9769fe8773e5ec6869e/docs/durable-offline-tests.json"
+  },
+  "envelope": {
+    "class": "synthetic",
+    "finding": "Invented approval envelope and zero stub calls on denial. No grant or funded execution.",
+    "gates": [
+      "funding",
+      "eligibility"
+    ],
+    "sha256": "844a2698e7503966291a0d932fdc712c50b626d9d39fe2c865f1e118529996fe",
+    "source": "https://github.com/newdarwindev/runspindle/pull/111"
+  },
+  "gepa": {
+    "class": "isolated_framework",
+    "finding": "Compile and recovery observations with a wrapper postprocessing failure. No live held-out comparison.",
+    "gates": [
+      "quality"
+    ],
+    "sha256": "08e50b92f418d4cf45bbe9e31240a507031223ef2b74d30993724a74812d4d9b",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/186096259fa1e2f459baaa1b9071dfd07a85a681/docs/gepa-durable-native-20261118.json"
+  },
+  "grant": {
+    "class": "readiness",
+    "finding": "Grant notice only. Eligibility, remaining credit, approved limits and accounting handoff are unresolved.",
+    "gates": [
+      "funding",
+      "eligibility",
+      "accounting"
+    ],
+    "sha256": "90b4af57265128f57ad02dd14029b8eba80c18b3360ad2ae09acb9f259a4e67f",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/issues/129"
+  },
+  "heldout": {
+    "class": "component",
+    "finding": "Thirty-six component tests. The pinned native held-out lane was blocked.",
+    "gates": [
+      "quality",
+      "safety",
+      "accounting"
+    ],
+    "sha256": "3d67bf43ea763eecd06967d42ca003c955856ccbb88b18a437d0f4aba1b6c576",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/1d8fbafe873f5db7ef763027822e4accec80c66b/docs/issue-132-durable-gepa-evidence.json"
+  },
+  "joint": {
+    "class": "readiness",
+    "finding": "Independent Core and joint pinned integration are separate from the existing Refinery-only scenario.",
+    "gates": [
+      "approval",
+      "composition",
+      "recovery"
+    ],
+    "sha256": "1e271103c6791eb11e865d3bceccde018ea68025384663161d3c2cd331619eb3",
+    "source": "https://github.com/newdarwindev/runspindle/issues/157"
+  },
+  "original_H11": {
+    "class": "isolated_framework",
+    "finding": "Historical local DSPy and SQLite recovery twice with scripted authority, synthetic outputs and unmeasured money.",
+    "gates": [
+      "quality",
+      "composition",
+      "recovery",
+      "rollback"
+    ],
+    "sha256": "656f00a841157b7b5d46f2443d70c762b3dfbf084099ea501877b27c8874fae0",
+    "source": "https://github.com/newdarwindev/runspindle/blob/e79f83a363fbae4a8958a5f68af43a60e289b92f/docs/maintained-scenario-evidence.json"
+  },
+  "paired_run": {
+    "class": "component",
+    "finding": "Independent checks per experiment reject cohort and byte substitution.",
+    "gates": [
+      "composition",
+      "safety",
+      "quality"
+    ],
+    "sha256": "751b5f00f128e23f4abca4ae9827eb7e5ba9735f115998ae3fbdbab693a691a4",
+    "source": "https://github.com/newdarwindev/runspindle/pull/99"
+  },
+  "readback": {
+    "class": "component",
+    "finding": "Exact activation, generation and digest readback with one load after a lost acknowledgement.",
+    "gates": [
+      "recovery",
+      "serving",
+      "preservation"
+    ],
+    "sha256": "11b9a47bb563dace15fb043e379c8f34ef6db3bd6d6e8c1218497e9ff5eb8b66",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/e291cd96e6076c0d3416d573eace16375d3d0d1f/docs/serving-readback-integrity-evidence.json"
+  },
+  "recovery_run": {
+    "class": "component",
+    "finding": "Two paired held-out cases, eight scripted attempts and three loads on the historical pin.",
+    "gates": [
+      "composition",
+      "recovery",
+      "rollback"
+    ],
+    "sha256": "7c2c458fa58addb8d03ec0209f4e7698d96ce4c77ea3f42ca32d0646424c149d",
+    "source": "https://github.com/newdarwindev/runspindle/pull/91"
+  },
+  "rehearsal": {
+    "class": "synthetic",
+    "finding": "Ten invented in-memory scenarios with a scripted witness. No serving process.",
+    "gates": [
+      "approval",
+      "serving",
+      "rollback"
+    ],
+    "sha256": "467887d86fded057ea74dc871d7aef6e20343ea2ef35a0ceee299a188b65b636",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/765d801e5b6ca03ce17575481a2b756f0dad874d/docs/synthetic-candidate-rollback-rehearsal.md"
+  },
+  "rehearsal_run": {
+    "class": "synthetic",
+    "finding": "Original ten scenarios. Cross-references from #10 and #25 describe this same rehearsal.",
+    "gates": [
+      "approval",
+      "rollback"
+    ],
+    "sha256": "7f283f7db1ee694b81b606dc8ec2f058a53b9acfea1a8289de249faec98db4b9",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/pull/120"
+  },
+  "rollback_history": {
+    "class": "source",
+    "finding": "The previous retained activation and immutable approval are required for rollback.",
+    "gates": [
+      "rollback",
+      "approval"
+    ],
+    "sha256": "f72cac41edcb6c630a827e3a55cf064108d2aa5858a631c1b93ff74e65e1fa64",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/4576924e17d435e2765dea5f4cf0f0aa3d9f6c99/tests/test_serving_rollback_history.py"
+  },
+  "schema": {
+    "class": "component",
+    "finding": "Disposable SQLite admission and restart only.",
+    "gates": [
+      "recovery",
+      "serving"
+    ],
+    "sha256": "e221d2580f80f44c2a8f6ee77207f9c0a66d6e3a5787b8d943ad0d8137ab98d0",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/6518bf8c09bdb048577ef6ca8ff115f5e5c0f16c/docs/local-serving-schema-evidence.json"
+  },
+  "threshold": {
+    "class": "component",
+    "finding": "Ten focused checks per mode for exact arithmetic. No provider or live promotion.",
+    "gates": [
+      "quality",
+      "safety"
+    ],
+    "sha256": "2e93ce7a7276ca31ba8fd65bb05e09f201b37d55a06faf804967ce0b4d2daf7a",
+    "source": "https://github.com/newdarwindev/runspindle-refinery/blob/5b6c2c3c4333aec69228c5ac9749c8a2a7d8c5c1/docs/qualification-threshold-evidence.json"
+  }
+}

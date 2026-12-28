@@ -1,0 +1,24 @@
+{
+  "version": "runspindle.serving-review.v1",
+  "as_of_utc": "2026-12-28T14:12:55Z",
+  "api_ceiling_microusd": 0,
+  "review_authorized": true,
+  "sanitized": true,
+  "scope": null,
+  "attestations": {
+    "funding": null,
+    "eligibility": null,
+    "accounting": null,
+    "quality": null,
+    "safety": null,
+    "approval": null,
+    "recovery": null,
+    "serving": null,
+    "preservation": null,
+    "rollback": null,
+    "composition": null,
+    "owner_serving": null,
+    "owner_rollback": null
+  },
+  "traces": []
+}

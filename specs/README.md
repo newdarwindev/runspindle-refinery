@@ -127,3 +127,6 @@ preflights a new GEPA run or admits evaluation-only recovery using the existing
 Session owner; it does not create another coordinator or cache permission.
 
 - [GEPA heldout accounting adversity](gepa-heldout-adversarial.md)
+
+The [serving decision register](serving-decision.md) reconciles the shared F14
+evidence and the separate F15, adapter and H11 qualification decisions.

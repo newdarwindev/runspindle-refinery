@@ -752,25 +752,10 @@ class Registry:
             "candidate_sha256": candidate["candidate_sha256"],
         }
 
-    def _authorize_load(self, activation_id: str, expected: Any) -> Any:
-        """Fresh approval at dispatch, not perpetual authority from stored intent.
-
-        The verifier is a trusted injected authority. Read immutable bindings and
-        mutable ownership again after its callback, before returning exact bytes.
-        This is not an atomic transaction with an external serving target.
-        """
-        store, verifier = self.store, self.verify_approval
-        environment, generation, key, predecessor, _ = expected
-        ownership = {
-            "generation": generation,
-            "active": predecessor,
-            "pending": activation_id,
-        }
-        if (
-            self._intent(activation_id) != expected
-            or self.state(environment) != ownership
-        ):
-            raise ValueError("activation ownership changed")
+    def _retained_approval(
+        self, activation_id: str, environment: str, key: str
+    ) -> tuple[Approval, bytes, dict[str, Any], bytes]:
+        """Bind the recorded evidence without asking for new dispatch authority."""
         row = self.store.db.execute(
             "SELECT approval FROM activations WHERE identity=?", (activation_id,)
         ).fetchone()
@@ -802,6 +787,31 @@ class Registry:
             or approval.environment != environment
         ):
             raise ValueError("activation approval binding changed")
+        return approval, approval_bytes, candidate, candidate_bytes
+
+    def _authorize_load(self, activation_id: str, expected: Any) -> Any:
+        """Fresh approval at dispatch, not perpetual authority from stored intent.
+
+        The verifier is a trusted injected authority. Read immutable bindings and
+        mutable ownership again after its callback, before returning exact bytes.
+        This is not an atomic transaction with an external serving target.
+        """
+        store, verifier = self.store, self.verify_approval
+        environment, generation, key, predecessor, _ = expected
+        ownership = {
+            "generation": generation,
+            "active": predecessor,
+            "pending": activation_id,
+        }
+        if (
+            self._intent(activation_id) != expected
+            or self.state(environment) != ownership
+        ):
+            raise ValueError("activation ownership changed")
+        approval, approval_bytes, candidate, candidate_bytes = self._retained_approval(
+            activation_id, environment, key
+        )
+        approval_key = digest(approval_bytes)
         prior = self._dispatch_predecessor(environment, generation, predecessor)
         expected_actor = approval.actor
         program(candidate["content"])
@@ -885,6 +895,14 @@ class Registry:
             raise ValueError("only the dispatching load may report a rejection")
         return self._reconcile(api_version, activation_id, adapter, rejected=False)
 
+    def reconcile_local_prediction(
+        self, api_version: str, activation_id: str, adapter: LocalServing
+    ) -> str:
+        """Recover an unknown local load using one deterministic synthetic probe."""
+        return self._reconcile(
+            api_version, activation_id, adapter, rejected=False, require_local=True
+        )
+
     def _reconcile(
         self,
         api_version: str,
@@ -892,9 +910,12 @@ class Registry:
         adapter: ServingAdapter,
         *,
         rejected: bool,
+        require_local: bool = False,
     ) -> str:
         cast(Callable[[str], None], version)(api_version)
         environment, generation, key, predecessor, state = self._intent(activation_id)
+        if require_local and (type(adapter) is not LocalServing or state != "unknown"):
+            raise ValueError("local prediction recovery requires an unknown local load")
         if state in {"active", "failed"}:
             return cast(str, state)
         if state not in {"intent", "unknown"}:
@@ -911,11 +932,12 @@ class Registry:
         # claim must not adopt bytes or release the still-unused reservation.
         if state == "intent":
             return "intent"
-        candidate = self.store.get("candidate", key)
-        candidate_bytes = pack(candidate)
-        if digest(candidate_bytes) != key:
-            raise ValueError("candidate identity changed")
-        program(candidate["content"])
+        store = self.store
+        _, approval_bytes, candidate, candidate_bytes = self._retained_approval(
+            activation_id, environment, key
+        )
+        approval_key = digest(approval_bytes)
+        approved = program(candidate["content"])
         expected = {
             "activation_id": activation_id,
             "generation": generation,
@@ -941,7 +963,32 @@ class Registry:
             else None
         )
         try:
+            # Only the concrete, read-only synthetic lookup has a known-safe
+            # prediction operation. Never infer that capability on other adapters.
+            loader = adapter.db if type(adapter) is LocalServing else None
             observed = adapter.readback(environment)
+            if type(adapter) is LocalServing and _readback_matches(observed, expected):
+                responses = approved["responses"]
+                probe = min(responses)
+                receipt = adapter.predict(environment, probe)
+                matched = (
+                    type(receipt) is dict
+                    and all(type(k) is str for k in receipt)
+                    and set(receipt) == {"output", "candidate_sha256"}
+                    and type(receipt["output"]) is str
+                    and receipt["output"] == responses[probe]
+                    and type(receipt["candidate_sha256"]) is str
+                    and receipt["candidate_sha256"] == expected["candidate_sha256"]
+                )
+                # A same-digest replacement still changes the activation or
+                # generation. Check the route on both sides of the prediction.
+                after = adapter.readback(environment)
+                if (
+                    not matched
+                    or adapter.db is not loader
+                    or not _readback_matches(after, expected)
+                ):
+                    observed = "unavailable"
         except Exception:
             observed = "unavailable"
         prior_observed = (
@@ -957,12 +1004,19 @@ class Registry:
             if rejected is True and prior_observed
             else "unknown"
         )
-        with self.store.transaction() as tx:
+        with store.transaction() as tx:
             # Readback is an external callback. It cannot change the intent whose
             # observation is being committed, nor substitute immutable bindings.
             if (
-                self._intent(activation_id) != intent
+                self.store is not store
+                or self._intent(activation_id) != intent
                 or self.state(environment) != ownership
+                or tx.execute(
+                    "SELECT approval FROM activations WHERE identity=?",
+                    (activation_id,),
+                ).fetchone()
+                != (approval_key,)
+                or pack(store.get("approval", approval_key)) != approval_bytes
                 or pack(self.store.get("candidate", key)) != candidate_bytes
                 or pack(
                     self.store.get("candidate", predecessor) if predecessor else None

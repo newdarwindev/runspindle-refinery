@@ -53,6 +53,12 @@ MUTATIONS = {
         'return {"output": value["responses"][text], "candidate_sha256": "0" * 64}',
         "test_durable.ServingTests.test_load_readback_actual_output_and_failed_load_preserves_prior",
     ),
+    "local_false_confirmation": (
+        "serving.py",
+        'and receipt["output"] == responses[probe]',
+        "and True",
+        "test_serving_readback_integrity.ReadbackIntegrityTests.test_restart_wrong_output_with_matching_digest",
+    ),
     "serving_adopts_unclaimed_intent": (
         "serving.py",
         'if state == "intent":\n            return "intent"',

@@ -63,3 +63,34 @@ The full suite requires the existing exact external Tether source named by
 `RUNSPINDLE_TETHER_SOURCE`; its hashes and revision remain pinned in
 `dependencies/tether-feedback.json`. Actual results and blocked checks are in
 `docs/serving-readback-integrity-evidence.json`. Issue #17 remains open.
+
+## Local output attribution before settlement
+
+For #134 the exact `LocalServing` adapter has a read-only lookup with known
+semantics. When a claimed load matches its expected identity, `Registry.load`
+and `Registry.reconcile` also require one attributed lookup of the first key
+in sorted order from the approved synthetic map, followed by another exact
+activation, generation and digest read. A missing, malformed or contradictory
+result leaves the operation unknown. A cancellation propagates without settling.
+No prediction is attempted for an intent, a different identity, an already
+settled operation or an arbitrary adapter. In particular, a readback cannot
+trigger remote inference. Generic adapters retain their existing trusted
+readback contract and cannot supply a local prediction receipt.
+
+Call `Registry.reconcile_local_prediction(VERSION, activation_id, loader)`
+when the caller requires a concrete local loader and an unknown activation.
+It rejects any other combination. Neither recovery path reissues a load or
+asks an authority to grant it again. Both verify the content-addressed stored
+approval against the candidate, evaluation, policy and target and recheck the
+approval pointer, bytes and store identity after observation. A missing record
+or changed binding rejects settlement. The original immutable approval does
+not authorize a new dispatch. Historical state and current observation remain
+separate. A local probe checks one response at one instant. It cannot establish
+continuous freshness, provider attribution, a trustworthy external target or
+human acceptance.
+
+The implementation extends the selected same-repository recovery work at
+`038ebfc6f7ccb35a7de6c2015c7ae666d0f1d697`. Reproduce with
+`python3 -m unittest discover -s tests -p test_serving_readback_integrity.py -v`
+and `python3 tools/check_durable_mutations.py`. Removing the output comparison
+must fail the fresh-process wrong-output regression even with a correct digest.

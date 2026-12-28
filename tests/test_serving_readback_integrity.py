@@ -191,6 +191,186 @@ with Store(root/'refinery.sqlite') as store:
         )
         self.assertEqual(receipt["output"]["output"], "answerone")
 
+    def test_restart_matching_prediction_attribution(self) -> None:
+        self.check_restart_attribution(case="matching")
+
+    def test_restart_conflicting_prediction_attribution(self) -> None:
+        self.check_restart_attribution(case="conflict")
+
+    def test_restart_missing_prediction_attribution(self) -> None:
+        self.check_restart_attribution(case="missing")
+
+    def test_restart_wrong_output_with_matching_digest(self) -> None:
+        self.check_restart_attribution(case="wrong_output")
+
+    def test_restart_generation_changes_during_prediction(self) -> None:
+        self.check_restart_attribution(case="generation_drift")
+
+    def test_local_recovery_requires_unknown_state_and_exact_adapter(self) -> None:
+        registry, adapter, _ = self.pending()
+        with patch.object(adapter, "readback", wraps=adapter.readback) as observe:
+            with self.assertRaisesRegex(ValueError, "unknown local load"):
+                registry.reconcile_local_prediction(VERSION, "activation", adapter)
+            observe.assert_not_called()
+        self.claim_without_loading(registry, adapter)
+        with self.assertRaisesRegex(ValueError, "unknown local load"):
+            registry.reconcile_local_prediction(VERSION, "activation", object())
+        with patch.object(adapter, "predict", wraps=adapter.predict) as predict:
+            self.assertEqual(
+                registry.reconcile_local_prediction(VERSION, "activation", adapter),
+                "unknown",
+            )
+            predict.assert_not_called()
+        self.assertEqual(registry.state("local")["pending"], "activation")
+
+    def test_local_load_and_replay_cannot_skip_output_check(self) -> None:
+        registry, adapter, expected = self.pending()
+        wrong = {"candidate_sha256": expected["candidate_sha256"], "output": "wrong"}
+        with patch.object(adapter, "predict", return_value=wrong):
+            self.assertEqual(registry.load(VERSION, "activation", adapter), "unknown")
+        with patch.object(adapter, "load", wraps=adapter.load) as reload:
+            for value in (
+                wrong,
+                {**wrong, "output": "answerone", "extra": "untrusted"},
+                {**wrong, "output": True},
+                {**wrong, "candidate_sha256": None},
+                OSError("private-canary"),
+            ):
+                with (
+                    self.subTest(receipt=type(value).__name__),
+                    patch.object(adapter, "predict", side_effect=[value]),
+                ):
+                    self.assertEqual(
+                        registry.reconcile(VERSION, "activation", adapter), "unknown"
+                    )
+                    self.assertEqual(registry.state("local")["pending"], "activation")
+                    self.assertIsNone(registry.state("local")["active"])
+            with patch.object(adapter, "predict", side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    registry.load(VERSION, "activation", adapter)
+            self.assertEqual(registry.state("local")["pending"], "activation")
+            self.assertEqual(registry.load(VERSION, "activation", adapter), "active")
+            reload.assert_not_called()
+        self.assertEqual(
+            adapter.db.execute("SELECT count(*) FROM calls").fetchone(), (1,)
+        )
+        with self.assertRaisesRegex(ValueError, "unknown local load"):
+            registry.reconcile_local_prediction(VERSION, "activation", adapter)
+
+    def test_prediction_cannot_substitute_approval_before_settlement(self) -> None:
+        registry, adapter, _ = self.pending()
+        predict = adapter.predict
+
+        def change_approval(environment: str, text: str) -> Any:
+            self.store.db.execute(
+                "UPDATE activations SET approval=? WHERE identity='activation'",
+                ("0" * 64,),
+            )
+            return predict(environment, text)
+
+        with (
+            patch.object(adapter, "predict", side_effect=change_approval),
+            self.assertRaisesRegex(ValueError, "changed during readback"),
+        ):
+            registry.load(VERSION, "activation", adapter)
+        self.assertEqual(registry.state("local")["pending"], "activation")
+        self.assertEqual(
+            adapter.db.execute("SELECT count(*) FROM calls").fetchone(), (1,)
+        )
+        # Reopening must not adopt a now-unbound approval either.
+        with self.assertRaises(ValueError):
+            registry.reconcile_local_prediction(VERSION, "activation", adapter)
+
+    def check_restart_attribution(self, *, case: str) -> None:
+        registry, adapter, expected = self.pending()
+
+        def stop(point: str) -> None:
+            if point == "after_candidate_load":
+                raise KeyboardInterrupt()
+
+        with self.assertRaises(KeyboardInterrupt):
+            registry.load(VERSION, "activation", adapter, checkpoint=stop)
+        pending = registry.state("local")
+        self.assertEqual(
+            pending, {"generation": 1, "active": None, "pending": "activation"}
+        )
+        # Reopen both stores in a fresh interpreter. Vary one observation at a time.
+        code = """
+import json
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+from refinery.serving import Registry, LocalServing
+from refinery.storage import Store, VERSION
+
+root = Path(sys.argv[1])
+with Store(root / "refinery.sqlite") as store, closing(LocalServing(root / "serving.sqlite")) as adapter:
+    registry = Registry(store)
+    routes = []
+    readback = adapter.readback
+
+    def observe(environment):
+        routes.append(readback(environment))
+        return routes[-1]
+
+    predict = adapter.predict
+    samples = []
+
+    def sample(environment, text):
+        actual = predict(environment, text)
+        receipt = dict(actual)
+        if CASE == "conflict":
+            receipt["candidate_sha256"] = "0" * 64
+        elif CASE == "missing":
+            receipt.pop("candidate_sha256")
+        elif CASE == "wrong_output":
+            receipt["output"] = actual["output"] + "!"
+        elif CASE == "generation_drift":
+            # Advance only the disposable loader generation before returning
+            # the unchanged prediction, between the two real routing reads.
+            adapter.db.execute(
+                "UPDATE active SET generation=generation+1 WHERE environment=?",
+                (environment,),
+            )
+        samples.append((actual, receipt))
+        return receipt
+
+    with (
+        patch.object(adapter, "predict", side_effect=sample),
+        patch.object(adapter, "readback", side_effect=observe),
+        patch.object(adapter, "load", side_effect=AssertionError("reload")) as reload,
+    ):
+        result = registry.reconcile_local_prediction(VERSION, "activation", adapter)
+        reload.assert_not_called()
+    stored = store.db.execute(
+        "SELECT state FROM activations WHERE identity=?", ("activation",)
+    ).fetchone()[0]
+    calls = adapter.db.execute("SELECT count(*) FROM calls").fetchone()[0]
+    print(json.dumps([samples, routes, result, stored, registry.state("local"), calls]))
+"""
+        child = fixtures.child("CASE = " + repr(case) + "\n" + code, self.directory)
+        samples, routes, result, stored, state, calls = json.loads(child.stdout)
+        [(actual, observed)] = samples
+        self.assertEqual(calls, 1)
+        after = dict(expected)
+        if case == "generation_drift":
+            after["generation"] += 1
+        self.assertEqual(routes, [expected, after])
+        self.assertEqual(stored, result)
+        self.assertEqual(actual["candidate_sha256"], expected["candidate_sha256"])
+        if case == "wrong_output":
+            self.assertNotEqual(observed["output"], actual["output"])
+            self.assertEqual(observed["candidate_sha256"], expected["candidate_sha256"])
+        else:
+            self.assertEqual(observed["output"], actual["output"])
+            self.assertEqual(observed != actual, case in {"conflict", "missing"})
+        if case != "matching":
+            self.assertEqual((result, state), ("unknown", pending))
+        else:
+            self.assertEqual(result, "active")
+            self.assertIsNone(state["pending"])
+            self.assertIsNotNone(state["active"])
+
     def test_missing_candidate_and_rollback_readbacks_preserve_unknown(self) -> None:
         registry, first, first_approval = self.candidate()
         _, second, second_approval = self.candidate("two")

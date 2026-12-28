@@ -1,7 +1,7 @@
 # Serving readback identity and reconciliation integrity
 
-Partial issue #17 and parent #6, extending `Registry.reconcile` and the existing
-`LocalServing` adapter without introducing a production adapter or target issuer.
+The original offline scope of #17 and parent #6 covered `Registry.reconcile`
+and the existing `LocalServing` adapter. The follow-up is tracked in #134.
 
 The previous reconciliation compared arbitrary adapter objects to a dictionary.
 Python equality could accept a foreign object or boolean generation (`True == 1`).
@@ -62,7 +62,8 @@ python3 tools/check_durable_mutations.py
 The full suite requires the existing exact external Tether source named by
 `RUNSPINDLE_TETHER_SOURCE`; its hashes and revision remain pinned in
 `dependencies/tether-feedback.json`. Actual results and blocked checks are in
-`docs/serving-readback-integrity-evidence.json`. Issue #17 remains open.
+`docs/serving-readback-integrity-evidence.json`. The [later verification
+report](../docs/serving-verification.md) records the follow-up separately.
 
 ## Local output attribution before settlement
 

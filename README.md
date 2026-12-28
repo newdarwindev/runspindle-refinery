@@ -18,6 +18,16 @@ DSPy supplies optimization machinery. **REFINERY** supplies the operation signat
 
 *Upcoming qualification includes representative real-data evaluation, actual provider cost/quality measurement and approved production serving. Collection, training use, evaluation and deployment remain separate decisions; there is no automatic production improvement claim.*
 
+## SERVING DECISION
+
+Serving and rollback await independent qualification. The [decision register](specs/serving-decision.md)
+links the shared quality comparison to both downstream reviews. A [disposable Core and Refinery run](specs/serving-joint.md)
+confirmed recovery and exact predecessor output after a lost acknowledgement.
+In a separate [fictional packet benchmark](specs/serving-packets.md), the model
+approved 2 of 84 ineligible cases and missed 6 of 24 required rollbacks.
+The [verification report](docs/serving-verification.md) includes offline replay
+commands, metered usage and the native test limitation.
+
 ## CURRENT LEARNING DATA FLOW
 
 An explicitly authorized caller starts collection and learning. A thumbs-up can

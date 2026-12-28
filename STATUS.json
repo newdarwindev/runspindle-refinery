@@ -51,5 +51,16 @@
   "local_serving_schema_admission": {
     "status": "strict_legacy_layout_component_candidate",
     "evidence": "docs/local-serving-schema-evidence.json"
+  },
+  "serving_decision_review": {
+    "review_date": "2026-12-28",
+    "decision": "deferred_pending_independent_qualification",
+    "shared_quality_comparisons_admitted": 0,
+    "adapter": "disposable_core_and_refinery_with_fixture_signer",
+    "standalone": "measured_model_advice_on_fictional_packets_only",
+    "local_verification": "focused_passed_native_suite_blocked_on_linux_collector",
+    "service_accepted": false,
+    "rollback_accepted": false,
+    "evidence": "docs/serving-verification.md"
   }
 }

@@ -235,5 +235,21 @@
     "specification": "specs/local-dataset-materialization.md",
     "remote_dataset_export": "not_implemented",
     "actual_user_content": "not_used"
+  },
+  "serving_decision_review": {
+    "classification": "original offline review, synthetic public fixtures and sanitized results",
+    "selected_recovery_source": "newdarwindev/runspindle-refinery@038ebfc6f7ccb35a7de6c2015c7ae666d0f1d697",
+    "selected_paths": [
+      "refinery/serving.py",
+      "tests/test_serving_readback_integrity.py"
+    ],
+    "changes": "extended local output, immutable approval checks and negative tests",
+    "core_reference": "newdarwindev/runspindle-core@735ed8fde33f2a336bf6646c4bab01c88c4cd39b",
+    "core_integration": "external locked build with original disposable Rust fixture",
+    "historical_sources": "docs/serving-receipts.json",
+    "packet_source": "original fictional public regression cases with manual labels",
+    "standalone_evidence": "sanitized action codes and usage from four real text calls",
+    "joint_evidence": "temporary SQLite stores with a publicly reproducible test signer",
+    "production_authority": "none"
   }
 }

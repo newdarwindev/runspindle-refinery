@@ -130,3 +130,7 @@ Session owner; it does not create another coordinator or cache permission.
 
 The [serving decision register](serving-decision.md) reconciles the shared F14
 evidence and the separate F15, adapter and H11 qualification decisions.
+See [Core and Refinery recovery](serving-joint.md) for the disposable exercise,
+[fictional evidence packets](serving-packets.md) for the separate text
+measurement and [verification](../docs/serving-verification.md) for commands,
+results and open dependencies.

@@ -1,0 +1,41 @@
+{
+  "campaign_max_microusd": 2528192,
+  "ceiling_microusd": 3000000,
+  "context_limit": 1050000,
+  "expected_sha256": "2f7126c78e427c934cdf0f58afbd0244131c755b81cc4f92a5bf921758395818",
+  "fixture_sha256": "6039da86af14e9baba290c2fb0255a9495222e99177d2823498e20ca7058d8a0",
+  "labels": {
+    "approve": 12,
+    "hold": 60,
+    "rollback": 24
+  },
+  "max_input_microusd_per_million": 600000,
+  "max_output_microusd_per_million": 1000000,
+  "max_output_tokens": 2048,
+  "model": "gpt-6-luna",
+  "nominal_estimate_microusd": 5198,
+  "oracle_sha256": "995d1aba2263b4a2fd3ffb323a862f357eb6a5981f5d76b46d55aae1bde56021",
+  "packets_sha256": "abce5ff9d0cc99f36c6bfe43c384c1ca77f42cdea1c5ad7f7e7d8e004f57ddc2",
+  "per_call_max_microusd": 632048,
+  "requests": [
+    {
+      "bytes": 41657,
+      "sha256": "35fafd653df0e976a5667a3f101a2efa47016a42335b20c40473c24055cd3faa"
+    },
+    {
+      "bytes": 41551,
+      "sha256": "f8d0a652a2760325725dd35e59f74b67824e91691c2286c04a0befed3fb69e60"
+    },
+    {
+      "bytes": 41876,
+      "sha256": "0f2f28ad42af38ceb53746383699b36f74e0cfe87ce738a73c7cea1a73beee13"
+    },
+    {
+      "bytes": 41821,
+      "sha256": "22bc2c974e1d541023adb484dbf84fb22b80018983743b386738b3f6bb8fa9d3"
+    }
+  ],
+  "retries": 0,
+  "scoring_and_policy_sha256": "20383b3893d8365b13fb10f520347752b5a4f9a927c379b8755aa53fae7d3817",
+  "version": "serving-packets-v1"
+}

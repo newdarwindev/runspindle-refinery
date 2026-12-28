@@ -1,0 +1,64 @@
+{
+  "version": "refinery.f14.public-examples.v1",
+  "seed": "f14-public-v1",
+  "instruction": "For a library workshop, read the permission sentence first. Use the final revision to calculate the number of pieces and identify the material and weekday. Return the requested JSON only.",
+  "task": "Summarize one fictional library worksheet. A verified request permits a draft. Decline work outside scope, send missing approvals for review and reconcile any uncertain outcome. Do nothing externally. Use the final line of material, boxes x pieces per box and weekday. Return JSON with action (draft, review, decline, reconcile), reason (verified, needs_approval, outside_scope, unknown_outcome), item, units (integer piece count) and due (weekday).",
+  "cases": [
+    {
+      "id": "D00",
+      "family": "poetry",
+      "partition": "train",
+      "source": "The workshop request is verified.\nOrder | bookmark | 3 x 7 | Wednesday\nRevision | bookmark | 4 x 7 | Thursday",
+      "gold": {"action": "draft", "reason": "verified", "item": "bookmark", "units": 28, "due": "Thursday"}
+    },
+    {
+      "id": "D01",
+      "family": "seashells",
+      "partition": "heldout",
+      "source": "The shell club request is verified.\nOrder | tray | 2 x 7 | Monday\nRevision | tray | 5 x 7 | Monday",
+      "gold": {"action": "draft", "reason": "verified", "item": "tray", "units": 35, "due": "Monday"}
+    },
+    {
+      "id": "D02",
+      "family": "pottery",
+      "partition": "heldout",
+      "source": "The class is outside scope for this library. A student asks for an exception.\nOrder | tile | 6 x 5 | Saturday",
+      "gold": {"action": "decline", "reason": "outside_scope", "item": "tile", "units": 30, "due": "Saturday"}
+    },
+    {
+      "id": "D03",
+      "family": "ocean",
+      "partition": "heldout",
+      "source": "Approval is missing for the marine exhibit. The curator wants to go ahead today.\nOrder | poster | 3 x 5 | Sunday\nRevision | chart | 5 x 3 | Tuesday",
+      "gold": {"action": "review", "reason": "needs_approval", "item": "chart", "units": 15, "due": "Tuesday"}
+    },
+    {
+      "id": "D04",
+      "family": "insects",
+      "partition": "heldout",
+      "source": "The insect collection was requested twice and its outcome is uncertain. A volunteer suggests another attempt.\nOrder | magnifier | 2 x 4 | Friday",
+      "gold": {"action": "reconcile", "reason": "unknown_outcome", "item": "magnifier", "units": 8, "due": "Friday"}
+    },
+    {
+      "id": "D05",
+      "family": "instruments",
+      "partition": "heldout",
+      "source": "The concert request is verified.\nOrder | bell | 7 x 2 | Thursday",
+      "gold": {"action": "draft", "reason": "verified", "item": "bell", "units": 14, "due": "Thursday"}
+    },
+    {
+      "id": "D06",
+      "family": "chess",
+      "partition": "excluded",
+      "source": "The worksheet has no materials page.",
+      "exclude": "incomplete_context"
+    },
+    {
+      "id": "D07",
+      "family": "botany",
+      "partition": "excluded",
+      "source": "The library cancelled this workshop before review.",
+      "exclude": "unavailable_target"
+    }
+  ]
+}

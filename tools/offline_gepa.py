@@ -123,6 +123,7 @@ def execute(
     tether: str | None = None,
     git: str | None = None,
     case: str | None = None,
+    cases: str | None = None,
 ) -> dict[str, Any]:
     if suite not in {
         "reflection",
@@ -130,6 +131,7 @@ def execute(
         "materialized",
         "heldout",
         "heldout-adversarial",
+        "f14",
     }:
         raise ValueError("unknown GEPA suite")
     if suite == "heldout-adversarial":
@@ -139,6 +141,16 @@ def execute(
             raise ValueError("explicit adversarial case required")
     elif case is not None:
         raise ValueError("case cannot alter legacy suites")
+    case_bytes = None
+    if cases is not None:
+        if suite != "f14":
+            raise ValueError("sealed cases require F14")
+        from refinery.f14_quality import manifest
+        from refinery.tether_dependency import bounded_file
+
+        case_path = canonical_input(cases, directory=False)
+        case_bytes = bounded_file(case_path, 65536)
+        manifest(case_bytes)
     inputs = None
     if suite in {"materialized", "heldout", "heldout-adversarial"}:
         if type(tether) is not str or type(git) is not str:
@@ -160,6 +172,9 @@ def execute(
         from tools.test_gepa_heldout_materialized import source_hashes, validate_report
     if suite == "heldout-adversarial":
         from tools.test_gepa_heldout_adversarial import source_hashes, validate_report
+    if suite == "f14":
+        from tools.f14_native import source_hashes
+        from tools.f14_native import validate_report as validate_f14
     sources = source_hashes()
     inspected = bounded(["docker", "image", "inspect", runtime.IMAGE], 30)
     if inspected.returncode:
@@ -208,6 +223,8 @@ def execute(
             "-e",
             "RUNSPINDLE_TETHER_SOURCE=/tether",
         ]
+    if cases is not None:
+        argv += ["-v", cases + ":/f14-cases.json:ro"]
     for entry in (
         "PYTHONPATH=/deps:/work",
         "PYTHONDONTWRITEBYTECODE=1",
@@ -232,10 +249,14 @@ def execute(
         if suite == "materialized"
         else "tools/test_gepa_heldout_materialized.py"
         if suite == "heldout"
+        else "tools/f14_native.py"
+        if suite == "f14"
         else "tools/test_gepa_heldout_adversarial.py",
     ]
     if suite == "heldout-adversarial":
         argv += ["--case", cast(str, case)]
+    if cases is not None:
+        argv += ["--cases", "/f14-cases.json"]
     try:
         result = bounded(argv, 120)
     finally:
@@ -259,11 +280,17 @@ def execute(
             if absence.returncode != 0 or absence.stdout.strip():
                 raise RuntimeError("GEPA container absence not established")
     if result.returncode:
-        print(result.stderr, file=sys.stderr)
+        if cases is None:
+            print(result.stderr, file=sys.stderr)
         raise RuntimeError("GEPA native qualification failed")
     value = json.loads(result.stdout)
-    if suite in {"durable", "materialized", "heldout", "heldout-adversarial"}:
-        validate_report(value)
+    if suite in {"durable", "materialized", "heldout", "heldout-adversarial", "f14"}:
+        if suite == "f14":
+            validate_f14(value, cases=case_bytes)
+            if cases is not None and bounded_file(case_path, 65536) != case_bytes:
+                raise ValueError("sealed F14 cases changed")
+        else:
+            validate_report(value)
         if suite == "heldout-adversarial" and value.get("case") != case:
             raise ValueError("adversarial case changed")
         if suite in {"materialized", "heldout", "heldout-adversarial"} and (
@@ -309,24 +336,34 @@ def main() -> None:
             "materialized",
             "heldout",
             "heldout-adversarial",
+            "f14",
         ),
         default="reflection",
     )
     parser.add_argument("--tether")
     parser.add_argument("--git")
     parser.add_argument("--case")
+    parser.add_argument("--cases", help="absolute path to the exact sealed F14 cohort")
     args = parser.parse_args()
     # Refuse overwrite before any runtime execution. No auto-acceptance of evidence.
-    with args.report.open("x") as output:
+    with (
+        args.report.open("x")
+        if args.cases is None
+        else os.fdopen(
+            os.open(args.report, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600), "w"
+        )
+    ) as output:
         report = execute(
             args.prepared,
             suite=args.suite,
             tether=args.tether,
             git=args.git,
             case=args.case,
+            cases=args.cases,
         )
         output.write(json.dumps(report, indent=2) + "\n")
-    print(json.dumps(report))
+    if args.cases is None:
+        print(json.dumps(report))
 
 
 if __name__ == "__main__":

@@ -11,6 +11,17 @@
   "lineage_tests": "passed",
   "live_acceptance": "not_run",
   "offline_evaluation": "locally_tested_sqlite_scripted_and_pinned_DSPy",
+  "f14_quality_comparison": {
+    "calibration": "docs/f14-calibration.json",
+    "evidence": "docs/f14-verification.json",
+    "readiness": "docs/f14-readiness.json",
+    "scope": "standalone_fictional_paired_evaluation",
+    "status": "tested_synthetic_calibration_and_local_transport_contract",
+    "independent_native_qualification": "blocked",
+    "provider_measurement": "not_run",
+    "human_acceptance": "not_run",
+    "promotion": "not_authorized"
+  },
   "issue_132_durable_gepa_dispatch": {
     "evidence": "docs/issue-132-durable-gepa-evidence.json",
     "status": "heldout_component_suite_passed_exact_native_framework_image_and_prepared_closure_unavailable"

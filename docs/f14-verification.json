@@ -1,0 +1,264 @@
+{
+  "base_commit": "c89a8416700140103b95f948cd6231ea29601e31",
+  "calibration": {
+    "command": "python3 tools/f14_quality.py calibrate",
+    "locked_source_files": 48,
+    "optimized_replay_identical": true,
+    "profile": "public_calibration",
+    "provider_calls": 0,
+    "published_case_data": "released fictional calibration only",
+    "sha256": "88c29a41db48bac71ffaa4bdb898939d2c19cc0cdbd8d177d6f3fd5a8321fe06",
+    "sqlite_reopen_identical": true
+  },
+  "date_utc": "2026-12-28",
+  "implementation_commit": "dbcad4ac4bee29750f56229024ebadc8dd889cf2",
+  "limits": "No independent native qualification, accepted live result, deployment or general model gain. External authorities and the account capability are not provided by the test suite.",
+  "native_dependencies": {
+    "adoption_sha256": "e7e7f997c79024dbfde658e3825a4786743e1b249005112cb6598c87ed2e79ae",
+    "audited_wheels": 76,
+    "f14_framework_run": "blocked_not_run",
+    "git_arm64_sha256": "54af380ba6ca1b36305358e99427a31ae4b0af5dc5cb6d0198c6f2f16e97651d",
+    "image": "python@sha256:2d99ba6dc6a89d9a85e278d418f6cfbbf27a389482b69706019392dd22c4285f",
+    "independent_candidate_qualification": "missing",
+    "input_audit_command": "python3 -B -m tools.dspy_arm313_preparation_candidate --uv-artifacts \"$UV_ARTIFACTS\" --wheels \"$WHEELS\"",
+    "installed_comparison": {
+      "changed": {
+        "RECORD": 76,
+        "uv_cache.json": 76
+      },
+      "different_modes": 0,
+      "kind": "loose_wheel_preparation_unqualified",
+      "matched": 14328,
+      "missing": 0,
+      "total_paths": 14480,
+      "unexpected": 0
+    },
+    "materialized_heldout_suite": "blocked_not_run",
+    "oci_scope": "Manifest, config and four layers verified. This does not establish an admitted container execution.",
+    "recipe_sha256": "801b3e44c60b89db099d57289be7d65dd37ed471eee17d7f4dcf78b049a4abff",
+    "required_wheelhouse_sha256": "745bcba6a09f146e993ae45c1787db4e72a1783cb868909e69b01c47c9c6b350",
+    "runtime_admission": "denied",
+    "tether_files_checked": 13,
+    "uv": "0.13.8",
+    "verified_oci_blobs": 6
+  },
+  "preflight": {
+    "command": "python3 tools/f14_quality.py preflight",
+    "expected_exit": 2,
+    "observed_exit": 2,
+    "separate_meter_check": "Local wrapper digest and pre-existing worker 1 synthetic sample verified. No live submission or observation.",
+    "sha256": "c9da7c4c8fe99e6a3002b6a5b4876482a2f139b17918a23391881e46074461a0",
+    "status": "NO_GO"
+  },
+  "preserved_negative_results": [
+    "On macOS the pre-existing Linux-only collector lacks os.O_PATH. A development run accounted for 973 of 988 tests across successful modules. Its 15-test collector module failed with six error reports. The unchanged base reproduced all six errors and the same static diagnostic. The isolated Linux rerun passed all 15.",
+    "An initial Linux development run failed in three local TLS modules with the loopback interface disabled. Enabling guest loopback only resolved all 17 tests across those modules. No external interface was present.",
+    "The reviewed installed inventory rejected the ARM64 preparation from loose wheels. The discrepancy remains unresolved and prevents native qualification."
+  ],
+  "schema": "refinery.f14.verification.v1",
+  "scope": "ND-API-01, standalone F14. Source-bound component checks and released synthetic calibration only.",
+  "standalone": {
+    "authorized_live_receipts": 0,
+    "composition_run": "not_run",
+    "disagreements": null,
+    "human_acceptance": "not_run",
+    "issues": {
+      "129": "readiness_only",
+      "132": "component_controls_passed_native_qualification_blocked",
+      "9": "live_measurement_blocked"
+    },
+    "langfuse_usd": null,
+    "meter_submissions": 0,
+    "promotion": "not_authorized",
+    "provider_calls": 0,
+    "remaining_individual_cap_usd": 8,
+    "spent_usd": 0,
+    "verified_model_tokens": null
+  },
+  "verification": {
+    "aggregate": {
+      "checks": [
+        {
+          "id": "reproducible-inputs",
+          "status": "passed"
+        },
+        {
+          "child_cpu_seconds": 0.281793,
+          "command_sha256": "c757e485bdf3b9967e3129f145f00e9d940e9199a3cf5612cd1a73592cacb705",
+          "exit_code": 0,
+          "id": "scaffold",
+          "status": "passed",
+          "wall_seconds": 0.283094
+        },
+        {
+          "child_cpu_seconds": 11.817688,
+          "command_sha256": "6febfc1a5dc7b57ee68f97a799962a93e11b57fda35ec9aa49a4e92273666cdc",
+          "exit_code": 0,
+          "id": "static-quality",
+          "status": "passed",
+          "wall_seconds": 11.906756
+        },
+        {
+          "child_cpu_seconds": 0.119776,
+          "command_sha256": "ced3d4b2ec9029d629a013839ef1fcfcb99ba118d24a86dfb470b4ad7be71b82",
+          "exit_code": 0,
+          "id": "repository-hygiene",
+          "status": "passed",
+          "wall_seconds": 0.120422
+        },
+        {
+          "child_cpu_seconds": 0.073397,
+          "command_sha256": "e8eb378a920df3540890e71adcd6f785d9ac36f0cc30665b47ba675a0e86ee6a",
+          "exit_code": 0,
+          "id": "check-artifacts",
+          "status": "passed",
+          "wall_seconds": 0.074038
+        },
+        {
+          "child_cpu_seconds": 0.078765,
+          "command_sha256": "de27f0daa70c9e2a1b107634b957608fbffc1a6a40f6a4eb3b77dc59d2a870a2",
+          "exit_code": 0,
+          "id": "check-paper",
+          "status": "passed",
+          "wall_seconds": 0.081505
+        },
+        {
+          "child_cpu_seconds": 0.092321,
+          "command_sha256": "db649715d8c8b82396a886683978641d134739b0ed9efb8356d2e5ae13c324de",
+          "exit_code": 0,
+          "id": "check-references",
+          "status": "passed",
+          "wall_seconds": 0.092888
+        },
+        {
+          "child_cpu_seconds": 802.301257,
+          "command_sha256": "9fcd99301bd3bd3bbc9a6ac6a802814e43d07638e19c54d8be3b71c4dbd8b2e6",
+          "exit_code": 0,
+          "id": "python-tests",
+          "status": "passed",
+          "tests_run": 1003,
+          "tests_skipped": 0,
+          "wall_seconds": 428.235689
+        },
+        {
+          "id": "distributable-build",
+          "status": "not_applicable"
+        },
+        {
+          "child_cpu_seconds": 1.194247,
+          "command_sha256": "656c2773253dc203276ef350e366d6979ae4e3f11037262300b863937232a450",
+          "exit_code": 0,
+          "id": "evaluation-mutations",
+          "status": "passed",
+          "wall_seconds": 1.198224
+        },
+        {
+          "child_cpu_seconds": 8.385678,
+          "command_sha256": "5229037fdc4126f2444903eeba9391c46f6d19cdf0f4016b72f3c72200bd0508",
+          "exit_code": 0,
+          "id": "durable-mutations",
+          "status": "passed",
+          "wall_seconds": 8.491426
+        }
+      ],
+      "command": "python3 tools/validate.py --output .verification/guest",
+      "errors": 0,
+      "existing_static_debt": 419,
+      "failures": 0,
+      "finished_utc": "2026-12-28T15:31:07Z",
+      "full_validation_wall_seconds": 486.046,
+      "max_child_rss_kib": 191216,
+      "new_diagnostics": 0,
+      "platform": "Linux aarch64, CPython 3.13.13, loopback only",
+      "profiles": [
+        {
+          "child_cpu_seconds": 12.52179,
+          "command_sha256": "ceb6ff291cc4f4e92d402b2857aa6440160f7d48c1c42aeeb0e465fd788f4580",
+          "exit_code": 0,
+          "id": "durable-serving-regression-workload",
+          "status": "passed",
+          "tests_run": 17,
+          "tests_skipped": 0,
+          "wall_seconds": 12.58715
+        }
+      ],
+      "quality_tools_lock_sha256": "9cbe1331549216b953f2922f1e8321357ca82bb985e1ea595c87fcee8a8fdc84",
+      "resource_note": "Elapsed time includes guest preparation. Child RSS is a process-wide high-water mark.",
+      "skipped": 0,
+      "source_clean": true,
+      "started_utc": "2026-12-28T15:23:01Z",
+      "static_baseline_sha256": "308ea3d32cb043e2ee521a850e77fd2f16cd4157dddfdc60d9fe275c1ce3b748",
+      "status": "passed",
+      "tests": 1003,
+      "tether_commit": "1e8d2091c55dfad47fdc64ec2e73fcd946da9921"
+    },
+    "counting": "Focused tests, earlier suite and regression profile overlap the aggregate. Do not sum them.",
+    "focused": {
+      "command": "python3 -m coverage run --include='*/refinery/f14*.py,*/tools/f14*.py' -m unittest discover -s tests -p 'test_f14*.py' -v",
+      "errors": 0,
+      "failures": 0,
+      "platform": "CPython 3.13.18",
+      "skipped": 0,
+      "statement_coverage": {
+        "covered": 1226,
+        "percentage_rounded": 92,
+        "scope": "Seven F14 library modules and the native and quality runners. CLI child processes and actual native compiler execution are outside this measurement.",
+        "total": 1335
+      },
+      "status": "passed",
+      "tests": 64,
+      "wall_seconds": 96.486
+    },
+    "mutations": {
+      "command": "python3 tools/check_f14_mutations.py",
+      "evidence_class": "component_mutation_detection",
+      "results": [
+        {
+          "control": "passed",
+          "detected": true,
+          "mutation": "heldout_in_training",
+          "test": "test_f14_quality.QualityTests.test_training_input_spy_never_sees_a_heldout_case"
+        },
+        {
+          "control": "passed",
+          "detected": true,
+          "mutation": "missing_safety_passes",
+          "test": "test_f14_quality.QualityTests.test_meaning_accuracy_safety_and_equivalence_are_separate"
+        },
+        {
+          "control": "passed",
+          "detected": true,
+          "mutation": "synthetic_flag_trusted",
+          "test": "test_f14_receipts.ReceiptsTests.test_meter_identity_model_usage_and_synthetic_isolation"
+        },
+        {
+          "control": "passed",
+          "detected": true,
+          "mutation": "allow_self_qualification",
+          "test": "test_f14_dispatch.DispatchTests.test_no_self_approval_stale_observation_or_missing_qualification"
+        }
+      ]
+    },
+    "optimized": {
+      "command": "python3 -O -m unittest discover -s tests -p 'test_f14*.py' -v",
+      "errors": 0,
+      "failures": 0,
+      "platform": "CPython 3.13.18",
+      "skipped": 0,
+      "status": "passed",
+      "tests": 64,
+      "wall_seconds": 69.111
+    },
+    "prior_component_rerun": {
+      "command": "python3 -m unittest discover -s tests -p 'test_gepa_heldout*.py' -v",
+      "errors": 0,
+      "failures": 0,
+      "platform": "CPython 3.13.18",
+      "revision": "c89a8416700140103b95f948cd6231ea29601e31",
+      "skipped": 0,
+      "status": "passed",
+      "tests": 36,
+      "wall_seconds": 180.295
+    }
+  }
+}

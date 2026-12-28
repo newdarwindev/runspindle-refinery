@@ -1,0 +1,184 @@
+{
+  "authorized_receipts_supplied": 0,
+  "cohort": {
+    "candidate_instruction_sha256": "eb2055b9f1161c950d9ed5feaa1e01863f7ebaabb27becbf132993fc16478578",
+    "data_sha256": "cc64e01e23816a8c1131618ea6560354b02758f26e293a44a2164e7451e5a228",
+    "dataset_sha256": "ec8348767f353e2692b90cac7d104127d286d23ba72c9422395a874a91d02b45",
+    "excluded_counts": {
+      "incomplete_context": 1,
+      "unavailable_target": 1
+    },
+    "exclusions": [
+      {
+        "feedback_id": "fictional-D06",
+        "reason": "incomplete_context"
+      },
+      {
+        "feedback_id": "fictional-D07",
+        "reason": "unavailable_target"
+      }
+    ],
+    "families": {
+      "insects": "heldout",
+      "instruments": "heldout",
+      "ocean": "heldout",
+      "poetry": "train",
+      "pottery": "heldout",
+      "seashells": "heldout"
+    },
+    "heldout": [
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D05"
+    ],
+    "observed": 8,
+    "profile": "public_calibration",
+    "rubric_sha256": "d5f13e6bf2e3bc26fc8f0646c1bad64b237049d78754b5242cd9eb75d4151d47",
+    "seed": "f14-public-v1",
+    "snapshot_sha256": "72b742ec1bf4ed7e680c205d6a801188e49e5fe47cefab6c882850c169f5bd0d",
+    "split_sha256": "a4b985096d2996ccffd7982edff8fa7d1e1ec0fc9d68445460e36f5100093ead",
+    "training": [
+      "D00"
+    ]
+  },
+  "compiled_sha256": null,
+  "evidence_class": "offline_only",
+  "expected_test_ids": [
+    "f14.baseline.D01",
+    "f14.baseline.D02",
+    "f14.baseline.D03",
+    "f14.baseline.D04",
+    "f14.baseline.D05",
+    "f14.candidate.D01",
+    "f14.candidate.D02",
+    "f14.candidate.D03",
+    "f14.candidate.D04",
+    "f14.candidate.D05"
+  ],
+  "human_acceptance": "not_run",
+  "langfuse_usd": null,
+  "launch": "NO_GO",
+  "live_provider_calls": 0,
+  "meter": {
+    "status": "not_checked",
+    "submissions": 0,
+    "worker": 1
+  },
+  "model_usage": "unmeasured",
+  "pricing": {
+    "alternatives": {
+      "gpt-6.2-sol": {
+        "equal_volume_per_arm_estimate": {
+          "input_tokens": 100000,
+          "output_tokens": 50000,
+          "usd_micros": 700000
+        },
+        "estimated_usd_micros": 1400000,
+        "input_usd_per_million": 2,
+        "output_usd_per_million": 10
+      },
+      "gpt-6.3-astra": {
+        "equal_volume_per_arm_estimate": {
+          "input_tokens": 100000,
+          "output_tokens": 50000,
+          "usd_micros": 2800000
+        },
+        "estimated_usd_micros": 5600000,
+        "input_usd_per_million": 8,
+        "output_usd_per_million": 40
+      }
+    },
+    "as_of": "2026-12-28",
+    "basis": "Standard short context, no cache discount, surcharges or tool use.",
+    "bounded_run": {
+      "accounting": "Langfuse modeled usage",
+      "cached_input_usd_nanos_per_token": 100,
+      "calls": 10,
+      "concurrency": 1,
+      "each_arm": {
+        "calls": 5,
+        "input_tokens_max": 10240,
+        "output_tokens_max": 2560,
+        "usd_micros_max": 46080
+      },
+      "input_tokens_per_call_max": 2048,
+      "meter_ms_per_call": 45000,
+      "model": "gpt-6.2-sol",
+      "output_tokens_per_call_max": 512,
+      "provider_ms_per_call": 30000,
+      "retries": 0,
+      "time_ms": 900000,
+      "usd_micros_max": 92160
+    },
+    "combined_input_tokens": 200000,
+    "combined_output_tokens": 100000,
+    "evidence_class": "estimated_only",
+    "portfolio_ceiling_usd_micros": 27000000,
+    "proposal_ceiling_usd_micros": 8000000,
+    "source": "https://developers.openai.com/api/docs/pricing"
+  },
+  "promotion": "not_authorized",
+  "receipt_status": "missing",
+  "schema": "refinery.f14.readiness.v1",
+  "sources": {
+    "fixtures/f14/handoffs.json": "cc64e01e23816a8c1131618ea6560354b02758f26e293a44a2164e7451e5a228",
+    "fixtures/f14/rubric.json": "d5f13e6bf2e3bc26fc8f0646c1bad64b237049d78754b5242cd9eb75d4151d47",
+    "refinery/__init__.py": "2a372055baae947e8aaca1df614eefd95755a18654d9db8ca93b73fb86008c61",
+    "refinery/dataset_batch.py": "36a32971452952c3b743e9d0fe1665f10a18c06aee14e0997da914e213c50eb7",
+    "refinery/dataset_contract.py": "e4e6f1746301941152fd4ba796e737a6f24908a48d298028a4e3c315889b9626",
+    "refinery/dataset_export.py": "03298a758d1ee9ef013d44264e267134eb88934afcd305dfd3e173c01a83c48d",
+    "refinery/dataset_materialization.py": "5a743a886dde945c3cef7e37692b779576a0b35eb7e46e8eb15e7bac3ac21294",
+    "refinery/dspy_local.py": "64dfca3fb0419641fa88ee60b87c3f545c3e7d70492f4f5d758e59db1353cb06",
+    "refinery/dspy_optimizer.py": "993b281c2b2f2be343a47b41e040dcc21034509e3ccddf44960932684ea261b7",
+    "refinery/durable_dspy.py": "e1db341463fdce04d7117a0e7e84682987fb6ef04617badd531efe3d5175137c",
+    "refinery/durable_evaluation.py": "d89c25cf919a49ee19fa653d0f59162610f35cef97dcf55c8de324aa3971b5b4",
+    "refinery/durable_optimization.py": "79129f220bc5ca6d4c400852f98d226d9c4df982cb9eca1644f0b90f88dcfe4e",
+    "refinery/evaluation.py": "7da11a10419c33e71d3990e085dc4697510c93de378a81eb3c10cb62ee962338",
+    "refinery/f14_calibration.py": "0c7ff46cde5359bb6ce44eb18977888e7c4a0f21be05f5e4157ef7abd9bad5b6",
+    "refinery/f14_dispatch.py": "a51f69a5c3a4bb5636c5e8db904555a4a8af073ae9420ea13916d02ddab040dd",
+    "refinery/f14_meter.py": "004e86d9a90b8a2e823d1a2a32673b62521cee14b9a1e0aa17fc84b555a84432",
+    "refinery/f14_quality.py": "e2d5f0a816973f3a2a0ac3430adbba7543da6f3c25737df10f591f80e6d1ce68",
+    "refinery/f14_receipts.py": "29f3f9afb62ad20907b444d35f32e67672dcaaaf5fc18ae076113440f490c17d",
+    "refinery/f14_responses.py": "d191dd0041a5d6519aa95706e7feb445eda286a1c35dd3836b1b797ddee991ed",
+    "refinery/f14_review.py": "1d61fe579a3d20f144ceeab0c4827c789b5e203bf7d8897d6eb6c08dad80443e",
+    "refinery/feedback_collection.py": "42dc1c220c3f98f0bc1630c93c957630ae4f37981f7185b6526a1ec85dde8e1e",
+    "refinery/feedback_contract.py": "66fda003bfc4cbd41bab4e785bb314e3f149d6b154fefed8403982809878e5f3",
+    "refinery/feedback_projection.py": "b80be1999868f13604dbc0f2f5f51475af227795c4e388ace33b06537771202d",
+    "refinery/feedback_use.py": "2a8e3ed67d9a40e094f057a63f7790731a60e01177f18fa6b366a261c335b8ae",
+    "refinery/gepa_codec.py": "142fbb7dfeae7bdd86e9304a83bb2278127784e37d696a4a0ba449f89d8a7f30",
+    "refinery/gepa_evidence.py": "fc53abe80ef1238dcc99bcde6b550107d65125c6e9d0e771301ef5eb3674ee93",
+    "refinery/gepa_measurements.py": "d5f10af20ac4455bc3e3adcfe901e4576e11b2817d405cf3d1cee3bca1cad106",
+    "refinery/gepa_optimizer.py": "fcbc3ba6c554250c49167ded2f5bbc08b339a229c51566340ba4269bf1ccd689",
+    "refinery/gepa_runtime.py": "5e91f45746a48b04ed5368376d897f88497e164d02deb7d465cb46876f064476",
+    "refinery/heldout_policy.py": "5dfafcbff850d21812c1c73099e5e9b80d5fdb4a04488ec25a4c3323fc0d7dd1",
+    "refinery/langfuse_http.py": "26d19ae6a196475fa7c396c3e32a9afb79bf59b7802db5fe79f37ec68300aee0",
+    "refinery/langfuse_projection.py": "679e3b9bd94cf9b77d0f00d2bcb0ab3e62630b21c02718df05bc86825483f9c7",
+    "refinery/lineage.py": "c39be0332eeb11c2f232f051629f00cd92e1fc704c9820ed264a348194502749",
+    "refinery/materialized_use.py": "0fcebf8956fcab41f0a4928e0b399f825f7d65f27079b30337808bf80ad2e11e",
+    "refinery/optimization.py": "221fb8a547e7670ebda598811e96197b79e6567b6d31e841701edffd8466eba2",
+    "refinery/readonly_view.py": "d5b6d1aee3383e2a0aaa5ca31493d545d53a992e2a90f05b04337366d73c0b63",
+    "refinery/schema.py": "e7f4dff84a79c9af4995f1f5dd0a54238baf618490d414e4cf0cfbddee23d138",
+    "refinery/serving.py": "570a177301edcb76d6cdccefa717ff70e4463d7874eca5ad1a27ae2ce92ce874",
+    "refinery/source_feedback.py": "f9ff4938d32bae14b42e892064568d7090fdd02fcbc8b0db0ede7248bf181f5f",
+    "refinery/storage.py": "13c62d821fb4e0b3d1beb706b93346fd50440f357ddc7df16a03e3e28e0e491e",
+    "refinery/tether_dependency.py": "4580fe40f02be673c58a88ebb155c1c0fb3d01e1561ec5fbd150c8a6265589bc",
+    "tests/test_durable.py": "7972e6c9e798c6ccc1c5008f7b25d02c235e7462361288f7ecf4084846007877",
+    "tests/test_lineage.py": "71d16735e02913aeda255783259acdb13d4a76d87574262b285cfa55303c1e44",
+    "tools/f14_native.py": "fdd36b5854e4d6c217ccb234b6ea6b09a1b64d15fbe3dc282f6d5b94a37e2046",
+    "tools/f14_quality.py": "1faa4bdf67f63f35bd57b8c71380ca385f34b202582ff6ce5b3e5058c0c73003",
+    "tools/offline_dspy.py": "71e28fc3e08f3bee56e18b26ebaa63fee12ff27ebec0b07b0e8a516d517cc4c4",
+    "tools/offline_gepa.py": "c0a90d409ff7e9d8252e9ca27fb5eb8fd32613b96e1f6530b238a1899fa47e17",
+    "tools/test_gepa_reflection.py": "de464b3bedb55aa46e1585dce9b8792c634d50d050dc1147d9b7a5c7eb2135f8"
+  },
+  "unverified_in_this_process": [
+    "pinned_native_f14_report",
+    "sealed_evaluation_cohort",
+    "independent_native_and_dataset_qualification",
+    "owner_bound_project_model_payload_and_lease",
+    "disposable_isolated_target_and_verified_trace_project",
+    "enforceable_worker_1_worst_case_reservation",
+    "approved_in_memory_helper_and_worker_1_langfuse_readback"
+  ]
+}

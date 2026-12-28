@@ -8,6 +8,12 @@
     "mapping": "specs/durable-offline.md",
     "toolchain": "offline/toolchain.json"
   },
+  "f14_quality_source": {
+    "classification": "original_implementation_and_released_synthetic_calibration",
+    "mapping": "specs/f14-quality.md",
+    "inputs": ["fixtures/f14/handoffs.json", "fixtures/f14/rubric.json"],
+    "scope": "Original fictional library examples and rubric. Reuses maintained Refinery components. No legacy executable import, new third-party source or change of source rights."
+  },
   "license_status": "No blanket license is granted to imported material. See LEGAL.md.",
   "new_files": "Original process-local lineage and offline synthetic evaluation implementations and tests, plus pinned composition fixtures; no historical executable source, third-party code, dependencies or Git history imported.",
   "provenance_policy": "Public IDs resolve to a privately retained source record containing repository, exact commit, path, source hash and review notes. Private repository names, URLs and operational details are omitted.",

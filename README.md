@@ -88,6 +88,7 @@ Source: [original GitHub Actions capture](https://github.com/newdarwindev/dots-w
 This repository is one boundary of [Runspindle](https://github.com/newdarwindev/runspindle). Repository boundaries do not require one microservice each.
 
 - Read [specifications](specs/README.md), [agent guidance](AGENTS.md), [provenance](provenance.json), [status](STATUS.json) and [legal status](LEGAL.md).
+- Reproduce the [F14 paired quality comparison](specs/f14-quality.md) and inspect the [five fictional pairs](docs/f14-calibration.json). Native optimizer qualification, model measurement and human acceptance remain open.
 - Run `python3 tools/check_scaffold.py` for structural validation only.
 - Run `python3.13 -m unittest discover -s tests -v` for synthetic lineage behavior tests (Python >=3.11 required). See [evidence and limits](docs/IMPLEMENTATION_EVIDENCE.md).
 - Unimplemented operational entrypoints and live acceptance gates remain fail-closed; the implemented local APIs and qualification harnesses above have narrower explicit contracts.

@@ -23,6 +23,11 @@ Preserve explicit authority and unknown outcomes. Distinguish request admission,
 
 Component tests remain distinct from actual-framework qualification. See the [materialized learning boundary](materialized-durable-ownership.md), [locked GEPA evaluation](gepa-heldout.md), [native heldout harness](gepa-heldout-qualification.md) and [ephemeral Langfuse qualification](langfuse-ephemeral-qualification.md). Historical [implementation evidence](../docs/IMPLEMENTATION_EVIDENCE.md) retains its original scope; live provider/serving acceptance is not implied.
 
+The [F14 paired quality comparison](f14-quality.md) covers frozen fictional
+inputs, training-only selection, uncertainty, per-call reservations, usage
+reconciliation and independent review. See the [verification record](../docs/f14-verification.json)
+for tested behavior and the remaining native and live gates.
+
 Detailed adaptation: [experiments.md](experiments.md).
 
 The [bounded offline evaluation seam](offline-evaluation.md) now exercises actual

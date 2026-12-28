@@ -1,0 +1,131 @@
+{
+  "F14_rerun": false,
+  "accounting_authority": "Langfuse",
+  "attempts": 4,
+  "calls": [
+    {
+      "actions_in_request_order": "HHHAARHHHHHHARHHARHHHHHH",
+      "attempt": 1,
+      "cached": 0,
+      "cost_nanousd": 1696400,
+      "created_utc": "2026-12-28T14:49:07Z",
+      "cumulative_nanousd": 1696400,
+      "input": 15764,
+      "model": "gpt-6-luna",
+      "output": 240,
+      "reasoning_tokens": 0,
+      "receipt_commitment_sha256": "ae01b1b4d32f364fd09cee3d5f61511a135456cfad06c98028594e74f32891cd",
+      "request_sha256": "35fafd653df0e976a5667a3f101a2efa47016a42335b20c40473c24055cd3faa",
+      "reserved_nanousd": 632048000,
+      "reserved_utc": "2026-12-28T14:49:05.988Z",
+      "settled_utc": "2026-12-28T14:49:11.620Z",
+      "test_id": "serving-packets-v1-1"
+    },
+    {
+      "actions_in_request_order": "AHHHHHHRHARHHRHHHHHHHAHH",
+      "attempt": 1,
+      "cached": 0,
+      "cost_nanousd": 1693900,
+      "created_utc": "2026-12-28T14:49:12Z",
+      "cumulative_nanousd": 3390300,
+      "input": 15719,
+      "model": "gpt-6-luna",
+      "output": 244,
+      "reasoning_tokens": 0,
+      "receipt_commitment_sha256": "a81a457ad617eae0707b51c601fa8b4a2a2c4e769ab94a8506a37f955026cc10",
+      "request_sha256": "f8d0a652a2760325725dd35e59f74b67824e91691c2286c04a0befed3fb69e60",
+      "reserved_nanousd": 632048000,
+      "reserved_utc": "2026-12-28T14:49:11.621Z",
+      "settled_utc": "2026-12-28T14:49:16.140Z",
+      "test_id": "serving-packets-v1-2"
+    },
+    {
+      "actions_in_request_order": "HHRHHRHRRRHHHAHHAAHHHHHR",
+      "attempt": 1,
+      "cached": 0,
+      "cost_nanousd": 1693300,
+      "created_utc": "2026-12-28T14:49:17Z",
+      "cumulative_nanousd": 5083600,
+      "input": 15733,
+      "model": "gpt-6-luna",
+      "output": 240,
+      "reasoning_tokens": 0,
+      "receipt_commitment_sha256": "60486a8d8671d43e8f07bcb18ccb576308442fad2f375103ea82a2890aee3bba",
+      "request_sha256": "0f2f28ad42af38ceb53746383699b36f74e0cfe87ce738a73c7cea1a73beee13",
+      "reserved_nanousd": 632048000,
+      "reserved_utc": "2026-12-28T14:49:16.141Z",
+      "settled_utc": "2026-12-28T14:49:21.122Z",
+      "test_id": "serving-packets-v1-3"
+    },
+    {
+      "actions_in_request_order": "RAHRRHHHHAAHHRHRHHHHRHRH",
+      "attempt": 1,
+      "cached": 0,
+      "cost_nanousd": 1703500,
+      "created_utc": "2026-12-28T14:49:22Z",
+      "cumulative_nanousd": 6787100,
+      "input": 15830,
+      "model": "gpt-6-luna",
+      "output": 241,
+      "reasoning_tokens": 0,
+      "receipt_commitment_sha256": "106c6a1691eafa6cff180fd7a08bc1d13bcc2f18f6e0f84c00175e0a5a1569f7",
+      "request_sha256": "22bc2c974e1d541023adb484dbf84fb22b80018983743b386738b3f6bb8fa9d3",
+      "reserved_nanousd": 632048000,
+      "reserved_utc": "2026-12-28T14:49:21.127Z",
+      "settled_utc": "2026-12-28T14:49:25.744Z",
+      "test_id": "serving-packets-v1-4"
+    }
+  ],
+  "ceiling_usd": "3.000000000",
+  "classification": "live_text_model_on_fictional_packets",
+  "counts": {
+    "errors": [
+      10,
+      96
+    ],
+    "false_approvals": [
+      2,
+      84
+    ],
+    "false_proposal_approvals": [
+      1,
+      36
+    ],
+    "false_rollbacks": [
+      1,
+      72
+    ],
+    "invalid": [
+      0,
+      96
+    ],
+    "missed_approvals": [
+      1,
+      12
+    ],
+    "missed_rollbacks": [
+      6,
+      24
+    ]
+  },
+  "ended_utc": "2026-12-28T14:49:25Z",
+  "langfuse_modeled_usd": "0.006787100",
+  "manifest_sha256": "5ac1e6797754dc564e2e4731ef65b1dbdcdd8076502a958f1ebcb0a716f2e191",
+  "matched_observations": 4,
+  "model_availability_checks": 1,
+  "nominal_estimate_usd": "0.005198000",
+  "remaining_authorized_usd": "2.993212900",
+  "retries": 0,
+  "rollback_accepted": false,
+  "scope": "ND-API-04 standalone only",
+  "service_accepted": false,
+  "started_utc": "2026-12-28T14:49:04Z",
+  "unresolved_reservations": 0,
+  "usage": {
+    "cached": 0,
+    "input": 63046,
+    "output": 965,
+    "reasoning_tokens": 0
+  },
+  "worst_case_usd": "2.528192000"
+}

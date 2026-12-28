@@ -1,0 +1,93 @@
+{
+  "attempted_retained_record_changes_denied": 2,
+  "authority": "Core ApprovalStore and SqliteTrustSource with a public synthetic signer",
+  "budgets": 1,
+  "classification": "isolated_disposable_core_refinery",
+  "core_commit": "735ed8fde33f2a336bf6646c4bab01c88c4cd39b",
+  "core_lock_sha256": "5f87f4d4af8ba45a7d1744dcc075d7854b716b0b02f88a8e6f206a0692c65a9e",
+  "denied_extra_committed_loads": 0,
+  "expired_core_grants_denied": 3,
+  "external_calls": 0,
+  "failed_write": "rolled_back_and_preserved_first",
+  "failure_branches": "independent SQLite backups of the pending second promotion",
+  "false_confirmation": "remained_unknown",
+  "framework": "scripted locked fixture",
+  "grants": [
+    {
+      "action": "install",
+      "candidate_sha256": "bee47d6353c8a3d2f39252f32be085d6069804e7ab38c465d0e8a64a8486a092",
+      "core_evaluation_sha256": "8c7b315afb6b2a2aa02341595d10b8a4d2bbde4c0512f6a4818079681f9989fc",
+      "core_receipt_sha256": "ec01a375ef8a20fe1d87f33bc2f46159620b17a601d474f5930fd13586495449",
+      "expected_generation": 0,
+      "predecessor_sha256": null,
+      "report_sha256": "411f4968a07bf4079b41dd3672b799f75696d324eb772871c606229323c87d42"
+    },
+    {
+      "action": "replace",
+      "candidate_sha256": "d5318dd8a1bcfe8cc030af93650a9eaf145b0a3cf7753f94ff4c1bfb7cc423ac",
+      "core_evaluation_sha256": "9c5629ea7ae0edf62897f053238bf5a6b99e0702efcde856a33dcc2ded1d50ce",
+      "core_receipt_sha256": "852226ede2c9bf5f4c541d3caeb20dde30f3b12fee5ae6f42f5fbe9ac3b3ee32",
+      "expected_generation": 1,
+      "predecessor_sha256": "bee47d6353c8a3d2f39252f32be085d6069804e7ab38c465d0e8a64a8486a092",
+      "report_sha256": "9f13f4546d274576bedf5524475354223bbba3511a4fe47734ce104b645ed4a1"
+    },
+    {
+      "action": "restore",
+      "candidate_sha256": "bee47d6353c8a3d2f39252f32be085d6069804e7ab38c465d0e8a64a8486a092",
+      "core_evaluation_sha256": "8c7b315afb6b2a2aa02341595d10b8a4d2bbde4c0512f6a4818079681f9989fc",
+      "core_receipt_sha256": "50c96f19a7ae1faa7da28254637909a10af6c875ccc4e1c6046d49f409cf04b5",
+      "expected_generation": 2,
+      "predecessor_sha256": "d5318dd8a1bcfe8cc030af93650a9eaf145b0a3cf7753f94ff4c1bfb7cc423ac",
+      "report_sha256": "411f4968a07bf4079b41dd3672b799f75696d324eb772871c606229323c87d42"
+    }
+  ],
+  "heldout_cases_per_evaluation": 2,
+  "historical_output_preserved_after_failed_write": {
+    "action": "install",
+    "candidate_sha256": "bee47d6353c8a3d2f39252f32be085d6069804e7ab38c465d0e8a64a8486a092",
+    "committed_loads": 1,
+    "generation": 1,
+    "output": "copper"
+  },
+  "invalid_core_signatures_denied": 3,
+  "lost_ack_exit": 93,
+  "missing_report_or_changed_policy": "injected_read_fault_stayed_intent",
+  "observations": [
+    {
+      "action": "install",
+      "candidate_sha256": "bee47d6353c8a3d2f39252f32be085d6069804e7ab38c465d0e8a64a8486a092",
+      "committed_loads": 1,
+      "generation": 1,
+      "output": "copper"
+    },
+    {
+      "action": "replace",
+      "candidate_sha256": "d5318dd8a1bcfe8cc030af93650a9eaf145b0a3cf7753f94ff4c1bfb7cc423ac",
+      "committed_loads": 2,
+      "generation": 2,
+      "output": "jade"
+    },
+    {
+      "action": "restore",
+      "candidate_sha256": "bee47d6353c8a3d2f39252f32be085d6069804e7ab38c465d0e8a64a8486a092",
+      "committed_loads": 3,
+      "generation": 3,
+      "output": "copper"
+    }
+  ],
+  "paired_heldout_verified": true,
+  "promotion_contenders": 4,
+  "promotion_winners": 1,
+  "recovery_extra_loads": 0,
+  "revoked_dispatch": "fenced_pending",
+  "rollback_accepted": false,
+  "scripted_attempts": 8,
+  "service_accepted": false,
+  "source_sha256": {
+    "refinery/serving.py": "13f061b1e3ba2c2cc3d34fa0350aac3329f221579af345dc7c33da234abe88dd",
+    "tests/test_durable.py": "7972e6c9e798c6ccc1c5008f7b25d02c235e7462361288f7ecf4084846007877",
+    "tools/fixtures/serving_core.rs": "27f02d48769eaaa4bd01917415df5e7a7885a617b14ea212f8c2ebc33e3ffc49",
+    "tools/serving_joint.py": "6515cfa06f67a98970bbbd89fcf8620d34dd824fecf60dec472e868ad8382900"
+  },
+  "unique_evaluations": 2
+}
